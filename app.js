@@ -363,7 +363,7 @@ function showAbout() {
 }
 
 function showMap() {
-    window.open('hlb_map.png', '_blank');
+    window.open('hlb_map.webp', '_blank');
 }
 
 /**
