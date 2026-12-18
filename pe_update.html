@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - Update Data / Pending Summary</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .filter-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+        .filter-chip { border: 1.5px solid #CBD5E1; background: #fff; color: #334155; border-radius: 18px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .filter-chip.active { background: var(--pe-primary); color: #fff; border-color: var(--pe-primary); }
+        .badge-pending { background: #FEF3C7; color: #92400E; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="pe-header">
+            <div class="pe-header-left">
+                <a href="pe_dashboard.html" class="pe-icon-btn">←</a>
+                <span id="page-title">Update Data (डेटा संशोधन)</span>
+            </div>
+            <div class="pe-header-right">
+                <button class="pe-pill-btn" onclick="togglePeLang()">EN / हिं</button>
+                <a href="pe_dashboard.html" class="pe-icon-btn"><i class="fas fa-home"></i></a>
+            </div>
+        </div>
+
+        <div class="pe-meta-bar">
+            <span>EB: <b id="u-eb">0003</b></span>
+            <span>User: <b id="u-user">e001</b></span>
+        </div>
+
+        <div style="padding:12px 15px 80px;flex:1;overflow-y:auto;">
+            <div class="pe-field-group" style="margin-top:0;">
+                <input type="text" id="q-search" class="pe-input" placeholder="मुखिया का नाम, Building No या CH No खोजें..." oninput="renderList()">
+            </div>
+
+            <div class="filter-row">
+                <button class="filter-chip" data-f="all" onclick="setFilter('all')">All (<span id="c-all">0</span>)</button>
+                <button class="filter-chip" data-f="Incomplete" onclick="setFilter('Incomplete')">Incomplete (<span id="c-inc">0</span>)</button>
+                <button class="filter-chip" data-f="Pending" onclick="setFilter('Pending')">Pending Sync (<span id="c-pen">0</span>)</button>
+                <button class="filter-chip" data-f="Synced" onclick="setFilter('Synced')">Synced (<span id="c-syn">0</span>)</button>
+            </div>
+
+            <div id="hh-list"></div>
+        </div>
+
+        <div class="pe-bottom-bar">
+            <a href="pe_dashboard.html" class="pe-btn-outline">Dashboard</a>
+            <a href="pe_household.html" class="pe-btn-primary">+ New Household</a>
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        applyPeTheme();
+        const user = getPeUser();
+        const eb = getCurrentEB();
+        document.getElementById('u-eb').innerText = eb.eb;
+        document.getElementById('u-user').innerText = user.id;
+
+        const paramFilter = new URLSearchParams(window.location.search).get('filter');
+        let activeFilter = paramFilter === 'pending' ? 'Pending' : 'all';
+        if (paramFilter === 'pending') {
+            document.getElementById('page-title').innerText = 'Pending Summary (अपूर्ण / लंबित)';
+        }
+
+        function setFilter(f) {
+            activeFilter = f;
+            document.querySelectorAll('.filter-chip').forEach(c => c.classList.toggle('active', c.dataset.f === f));
+            renderList();
+        }
+
+        function renderList() {
+            const list = getPeHouseholds();
+            const q = document.getElementById('q-search').value.trim().toLowerCase();
+
+            document.getElementById('c-all').innerText = list.length;
+            document.getElementById('c-inc').innerText = list.filter(h => h.status === 'Incomplete').length;
+            document.getElementById('c-pen').innerText = list.filter(h => h.status === 'Pending').length;
+            document.getElementById('c-syn').innerText = list.filter(h => h.status === 'Synced').length;
+
+            const filtered = list.filter(h => {
+                if (activeFilter !== 'all') {
+                    if (paramFilter === 'pending' && activeFilter === 'Pending') {
+                        if (h.status !== 'Pending' && h.status !== 'Incomplete') return false;
+                    } else if (h.status !== activeFilter) {
+                        return false;
+                    }
+                }
+                if (q) {
+                    const txt = `${h.headName || ''} ${h.buildingNo || ''} ${h.chNo || ''} ${h.hhNo || ''} ${h.locality || ''}`.toLowerCase();
+                    if (!txt.includes(q)) return false;
+                }
+                return true;
+            });
+
+            const wrap = document.getElementById('hh-list');
+            if (filtered.length === 0) {
+                wrap.innerHTML = `<div class="pe-card" style="text-align:center;color:#64748B;">इस श्रेणी में कोई परिवार रिकॉर्ड नहीं मिला।</div>`;
+                return;
+            }
+
+            wrap.innerHTML = filtered.map(h => {
+                const totalM = (h.members || []).length;
+                const doneM = (h.members || []).filter(m => m.status === 'COMPLETE').length;
+                const bCls = h.status === 'Synced' ? 'badge-synced' : h.status === 'Pending' ? 'badge-pending' : 'badge-incomplete';
+                const borderC = h.status === 'Synced' ? '#2563EB' : h.status === 'Pending' ? '#D97706' : '#DC2626';
+                return `
+                    <div class="pe-card" style="margin:0 0 12px;border-left:5px solid ${borderC};">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                            <span style="font-weight:700;color:#0F172A;font-size:14.5px;">HH ${h.hhNo || '-'} — ${h.headName || 'Non-Residential'}</span>
+                            <span class="${bCls}">${h.status || 'Incomplete'}</span>
+                        </div>
+                        <div style="font-size:12.5px;color:#475569;line-height:1.55;">
+                            <div><b>Building:</b> ${h.buildingNo || '-'} &nbsp;|&nbsp; <b>CH:</b> ${h.chNo || '-'} &nbsp;|&nbsp; <b>Line:</b> ${h.lineNo || '-'}</div>
+                            <div><b>Use:</b> ${h.presentUse || '-'} (${h.hhType || 'Normal'}) &nbsp;|&nbsp; <b>Members:</b> ${doneM}/${totalM} Complete</div>
+                            ${h.seId ? `<div style="color:#166534;"><b>Self-Enum ID:</b> ${h.seId}</div>` : ''}
+                        </div>
+                        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;border-top:1px solid #F1F5F9;padding-top:8px;">
+                            ${h.status !== 'Synced' ? `<button class="pe-btn-outline pe-btn-sm" style="border-color:#FCA5A5;color:#DC2626;" onclick="deleteHH('${h.id}')"><i class="fas fa-trash"></i></button>` : ''}
+                            <button class="pe-btn-outline pe-btn-sm" onclick="openHH('${h.id}','pe_household.html')">Edit HH</button>
+                            <button class="pe-btn-primary pe-btn-sm" onclick="openHH('${h.id}','pe_members_list.html')">Members →</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openHH(id, target) {
+            const hh = getPeHouseholds().find(x => x.id === id);
+            if (!hh) return;
+            setPeDraft(hh);
+            window.location.href = target;
+        }
+
+        function deleteHH(id) {
+            if (!confirm('क्या आप इस लंबित परिवार प्रविष्टि को हटाना चाहते हैं?')) return;
+            const list = getPeHouseholds().filter(x => x.id !== id);
+            savePeHouseholds(list);
+            renderList();
+        }
+
+        setFilter(activeFilter);
+    </script>
+</body>
+</html>

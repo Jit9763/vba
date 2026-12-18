@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - Location Particulars EB(1/3)</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="pe-header">
+            <div class="pe-header-left">
+                <button class="pe-icon-btn" onclick="togglePeDrawer()"><i class="fas fa-bars"></i></button>
+                <span>Census of India - 2027</span>
+            </div>
+            <div class="pe-header-right">
+                <button class="pe-refresh-btn" onclick="refreshSEIDs()">REFRESH</button>
+            </div>
+        </div>
+
+        <div class="pe-logo-block" style="margin:14px 0 8px;">
+            <div class="pe-logo-row">
+                <img src="census_logo.webp" class="pe-logo-img" style="width:58px;height:58px;" alt="Logo">
+                <div style="text-align:left;">
+                    <div style="font-weight:700;font-size:17px;color:#0F172A;">Population</div>
+                    <div style="font-weight:700;font-size:17px;color:#0F172A;">Enumeration</div>
+                </div>
+            </div>
+        </div>
+
+        <div style="text-align:center;">
+            <div class="pe-section-pill">LOCATION PARTICULARS - EB(1/3)</div>
+        </div>
+
+        <div class="pe-card" style="margin-top:4px;">
+            <div class="pe-floating-wrap" style="margin-top:4px;margin-bottom:14px;">
+                <label>Select EB Block</label>
+                <select id="eb-select" class="pe-select" onchange="onEBChange(this.value)"></select>
+            </div>
+
+            <div class="pe-ahl-box" style="margin:0 0 12px;">
+                <div class="pe-ahl-row"><span>State/UT :</span><b id="loc-state"></b></div>
+                <div class="pe-ahl-row"><span>District :</span><b id="loc-dist"></b></div>
+                <div class="pe-ahl-row"><span>Sub-District :</span><b id="loc-subdist"></b></div>
+                <div class="pe-ahl-row"><span>Town/Village :</span><b id="loc-vil"></b></div>
+                <div class="pe-ahl-row"><span>Ward Code :</span><b id="loc-ward"></b></div>
+                <div class="pe-ahl-row"><span>Enumeration Block No. :</span><b id="loc-eb"></b></div>
+                <div class="pe-ahl-row"><span>Sub-EB Number :</span><b id="loc-subeb"></b></div>
+            </div>
+
+            <div style="text-align:center;font-weight:700;font-size:13px;color:var(--pe-primary);margin:10px 0 8px;">AS PER AHL (संक्षिप्त मकानसूची अनुसार)</div>
+            <div style="display:grid;gap:8px;">
+                <div class="pe-ahl-row" style="border:1px solid #CBD5E1;padding:7px 10px;border-radius:6px;background:#fff;">
+                    <span>Population (जनसंख्या)</span>
+                    <input type="number" id="ahl-pop" class="pe-input" style="width:110px;padding:4px 8px;text-align:center;font-weight:700;">
+                </div>
+                <div class="pe-ahl-row" style="border:1px solid #CBD5E1;padding:7px 10px;border-radius:6px;background:#fff;">
+                    <span>Number of Census Houses</span>
+                    <input type="number" id="ahl-houses" class="pe-input" style="width:110px;padding:4px 8px;text-align:center;font-weight:700;">
+                </div>
+                <div class="pe-ahl-row" style="border:1px solid #CBD5E1;padding:7px 10px;border-radius:6px;background:#fff;">
+                    <span>Number of Households</span>
+                    <input type="number" id="ahl-hh" class="pe-input" style="width:110px;padding:4px 8px;text-align:center;font-weight:700;">
+                </div>
+            </div>
+
+            <button type="button" class="pe-btn-primary" style="width:100%;margin-top:16px;padding:13px;border-radius:8px;letter-spacing:0.3px;" onclick="startPE()">
+                START POPULATION ENUMERATION
+            </button>
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        renderPeDrawer();
+        const user = getPeUser();
+        const sel = document.getElementById('eb-select');
+        PE_CODES.sampleEBs.forEach(e => {
+            const o = document.createElement('option');
+            o.value = e.eb;
+            o.innerText = e.label;
+            sel.appendChild(o);
+        });
+        const curEb = localStorage.getItem('pe_selected_eb') || '0003';
+        sel.value = curEb;
+
+        function onEBChange(ebCode) {
+            localStorage.setItem('pe_selected_eb', ebCode);
+            const info = PE_CODES.sampleEBs.find(e => e.eb === ebCode) || PE_CODES.sampleEBs[0];
+            document.getElementById('loc-state').innerText = info.state;
+            document.getElementById('loc-dist').innerText = info.district;
+            document.getElementById('loc-subdist').innerText = info.tehsil;
+            document.getElementById('loc-vil').innerText = info.village;
+            document.getElementById('loc-ward').innerText = info.ward;
+            document.getElementById('loc-eb').innerText = info.eb;
+            document.getElementById('loc-subeb').innerText = info.subEb;
+            const isFresh = (user.id === 'e002');
+            document.getElementById('ahl-pop').value = isFresh ? 0 : info.ahlPop;
+            document.getElementById('ahl-houses').value = isFresh ? 0 : info.ahlHouses;
+            document.getElementById('ahl-hh').value = isFresh ? 0 : info.ahlHouseholds;
+        }
+        onEBChange(curEb);
+
+        function refreshSEIDs() {
+            const cnt = Object.keys(PE_CODES.sampleSEIDs).length;
+            alert(tr(
+                `AHL & Self-Enumeration IDs (SEIDs) refreshed for EB ${sel.value}!\nSample SEIDs available: ${Object.keys(PE_CODES.sampleSEIDs).join(', ')} (${cnt} IDs)`,
+                `EB ${sel.value} के लिए AHL एवं ${cnt} Self-Enumeration IDs (SEID) डाउनलोड/रिफ्रेश हो गईं!\nडेमो SE ID: ${Object.keys(PE_CODES.sampleSEIDs).join(', ')}`
+            ));
+        }
+
+        function startPE() {
+            window.location.href = 'pe_dashboard.html';
+        }
+    </script>
+</body>
+</html>

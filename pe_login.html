@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - Login &amp; Registration</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .step-hidden { display: none; }
+        .step-active { display: block; animation: fadeIn 0.25s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+        .notice-list { padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: #1E293B; margin: 10px 0; }
+        .notice-list li { margin-bottom: 6px; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Step 1: Register / Login (Manual p.136) -->
+        <div id="step-login" class="step-active">
+            <div class="pe-header">
+                <div class="pe-header-left"><span>Census of India - 2027</span></div>
+                <div class="pe-header-right">
+                    <button class="pe-pill-btn" onclick="togglePeLang()" id="lang-btn">English / हिन्दी</button>
+                </div>
+            </div>
+            <div class="pe-logo-block">
+                <div class="pe-logo-row">
+                    <img src="census_logo.webp" class="pe-logo-img" alt="Census Logo">
+                    <div style="text-align:left;">
+                        <div style="font-weight:700; font-size:18px; color:#0F172A;">Population</div>
+                        <div style="font-weight:700; font-size:18px; color:#0F172A;">Enumeration</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pe-card">
+                <div class="pe-floating-wrap">
+                    <label id="lbl-uid">UserId</label>
+                    <input type="text" id="pe-uid" class="pe-input" value="e001" placeholder="em_081903_e001 या e001 / e002 / s001">
+                </div>
+                <div style="font-size:11px;color:#64748B;margin:5px 0 12px;">
+                    Demo IDs: <b>e001</b> (भरा हुआ डेटा), <b>e002</b> (नया खाली ब्लॉक), <b>s001</b> (सुपरवाइजर 20% जाँच)
+                </div>
+
+                <div style="font-size:12px;color:#475569;margin-bottom:4px;" id="lbl-cap">Captcha Code</div>
+                <div class="pe-inline-row" style="margin-bottom:10px;">
+                    <span id="captcha-display" style="background:#F1F5F9;border:1px solid #CBD5E1;padding:8px 16px;font-weight:800;font-size:18px;letter-spacing:3px;font-family:monospace;border-radius:6px;">G4HT1f</span>
+                    <button type="button" class="pe-btn-outline pe-btn-sm" onclick="refreshCaptcha()"><i class="fas fa-sync-alt"></i></button>
+                </div>
+
+                <div class="pe-floating-wrap">
+                    <label id="lbl-ecap">Enter Captcha</label>
+                    <input type="text" id="pe-captcha" class="pe-input" value="G4HT1f" placeholder="Captcha दर्ज करें">
+                </div>
+
+                <div class="pe-inline-row" style="justify-content:space-between; margin:16px 0 18px;">
+                    <span style="font-size:13px;font-weight:600;" id="lbl-bg">Set Background Color</span>
+                    <select id="pe-theme-sel" class="pe-select" style="width:150px;padding:7px;" onchange="changeBgTheme(this.value)">
+                        <option value="default">Default (Blue)</option>
+                        <option value="teal">Teal Green</option>
+                        <option value="indigo">Deep Indigo</option>
+                        <option value="ivory">Warm Ivory</option>
+                        <option value="slate">Soft Slate</option>
+                    </select>
+                </div>
+
+                <button type="button" class="pe-btn-primary" style="width:100%;" onclick="goStepOTP()">
+                    <span id="btn-reg">Register / Login</span> &nbsp;→
+                </button>
+
+                <div class="pe-rule-box" style="margin-top:12px;">
+                    <b>नोट (Manual p.136):</b> भाषा चुनने के बाद बदली नहीं जा सकती। ट्रेनिंग हेतु आप ऊपर बटन से <b>हिन्दी / English</b> बदल सकते हैं।
+                </div>
+            </div>
+
+            <div class="pe-footer-note">
+                Designed and Developed by<br>Office of the Registrar General and Census Commissioner of India, Ministry of Home Affairs
+            </div>
+        </div>
+
+        <!-- Step 2: Language Selection Notice + OTP (Manual p.136) -->
+        <div id="step-otp" class="step-hidden">
+            <div class="pe-header">
+                <div class="pe-header-left">
+                    <button class="pe-icon-btn" onclick="showStep('step-login')">←</button>
+                    <span>Census of India - 2027</span>
+                </div>
+            </div>
+            <div class="pe-logo-block">
+                <div class="pe-logo-row">
+                    <img src="census_logo.webp" class="pe-logo-img" alt="Logo">
+                    <div style="text-align:left;font-weight:700;font-size:17px;">Population<br>Enumeration</div>
+                </div>
+                <h3 style="margin:18px 0 4px;">Enter the OTP</h3>
+                <p style="font-size:12px;color:#64748B;">आपके पंजीकृत मोबाइल पर 6 अंकों का ओटीपी भेजा गया है</p>
+            </div>
+            <div class="pe-otp-grid">
+                <input class="pe-otp-box" maxlength="1" value="7">
+                <input class="pe-otp-box" maxlength="1" value="6">
+                <input class="pe-otp-box" maxlength="1" value="5">
+                <input class="pe-otp-box" maxlength="1" value="3">
+                <input class="pe-otp-box" maxlength="1" value="5">
+                <input class="pe-otp-box" maxlength="1" value="7">
+            </div>
+            <div style="padding:0 24px;">
+                <button type="button" class="pe-btn-primary" style="width:100%;" onclick="showStep('step-pass')">Verify OTP</button>
+                <p style="text-align:center;font-size:12px;color:#355C9A;margin-top:14px;">Resend OTP in 0:37</p>
+            </div>
+        </div>
+
+        <!-- Step 3: Password Verification (Manual p.137) -->
+        <div id="step-pass" class="step-hidden">
+            <div class="pe-header">
+                <div class="pe-header-left">
+                    <button class="pe-icon-btn" onclick="showStep('step-otp')">←</button>
+                    <span>Census of India - 2027</span>
+                </div>
+                <div class="pe-header-right"><span class="pe-pill-btn" onclick="togglePeLang()" id="lang-pill2">हिन्दी / EN</span></div>
+            </div>
+            <div class="pe-logo-block">
+                <div class="pe-logo-row">
+                    <img src="census_logo.webp" class="pe-logo-img" alt="Logo">
+                    <div style="text-align:left;font-weight:700;font-size:17px;">Population<br>Enumeration</div>
+                </div>
+                <h3 style="margin:18px 0 8px;">Password Verification</h3>
+            </div>
+            <div style="padding:0 22px;">
+                <div class="pe-field-group">
+                    <input type="password" id="pe-pass-inp" class="pe-input" value="Census@2027" placeholder="Password">
+                </div>
+                <div class="pe-btn-row">
+                    <button type="button" class="pe-btn-outline" style="flex:1;" onclick="showStep('step-login')">Cancel</button>
+                    <button type="button" class="pe-btn-primary" style="flex:1;" onclick="showStep('step-pin')">Submit</button>
+                </div>
+                <p style="text-align:center;font-size:13px;color:#355C9A;font-weight:600;margin-top:14px;cursor:pointer;" onclick="alert('CMMS पोर्टल या चार्ज अधिकारी से पासवर्ड रीसेट करें।')">Forgot Password</p>
+            </div>
+        </div>
+
+        <!-- Step 4: Set Phone PIN (Manual p.137) -->
+        <div id="step-pin" class="step-hidden">
+            <div class="pe-header">
+                <div class="pe-header-left">
+                    <button class="pe-icon-btn" onclick="showStep('step-pass')">←</button>
+                    <span>Census of India - 2027</span>
+                </div>
+            </div>
+            <div class="pe-logo-block">
+                <div class="pe-logo-row">
+                    <img src="census_logo.webp" class="pe-logo-img" alt="Logo">
+                    <div style="text-align:left;font-weight:700;font-size:17px;">Population<br>Enumeration</div>
+                </div>
+            </div>
+            <div style="padding:0 22px;text-align:center;">
+                <div style="font-weight:700;margin-bottom:8px;">Set Pin</div>
+                <input type="password" maxlength="4" value="1234" class="pe-input" style="text-align:center;letter-spacing:10px;font-size:20px;margin-bottom:16px;">
+                <div style="font-weight:700;margin-bottom:8px;">Confirm Pin</div>
+                <input type="password" maxlength="4" value="1234" class="pe-input" style="text-align:center;letter-spacing:10px;font-size:20px;margin-bottom:16px;">
+                <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:10px;font-size:11.5px;color:#92400E;text-align:left;margin-bottom:16px;">
+                    <i class="fas fa-info-circle"></i> कृपया वांछित 4-अंकों का PIN सेट करें। इसे किसी के साथ साझा न करें।
+                </div>
+                <div class="pe-btn-row">
+                    <button type="button" class="pe-btn-outline" style="flex:1;" onclick="showStep('step-login')">Cancel</button>
+                    <button type="button" class="pe-btn-primary" style="flex:1;" onclick="completeAuth()">Submit</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Step 5: Important Notice (Manual 6.1.2 p.45) -->
+        <div id="step-notice" class="step-hidden">
+            <div class="pe-header">
+                <div class="pe-header-left"><span>Census of India - 2027</span></div>
+            </div>
+            <div class="pe-card" style="border:2px solid var(--pe-primary);">
+                <h3 style="text-align:center;color:var(--pe-primary);margin:0 0 8px;">Important Notice (महत्वपूर्ण सूचना)</h3>
+                <ol class="notice-list">
+                    <li>एक प्रगणक के रूप में आप महत्वपूर्ण राष्ट्रीय कर्तव्य निभा रहे हैं।</li>
+                    <li>राष्ट्रीय विकास व योजना के लिए आँकड़ों की सटीकता अत्यंत आवश्यक है।</li>
+                    <li>उत्तरदाताओं द्वारा दिए गए उत्तर सत्यनिष्ठा व ईमानदारी से दर्ज करें।</li>
+                    <li>किसी भी उत्तरदाता से बहस न करें तथा उचित सम्मान दें।</li>
+                    <li>गलत जानकारी दर्ज करने पर आप विधिक रूप से उत्तरदायी होंगे।</li>
+                    <li>प्रत्येक परिवार से पूछें कि क्या उन्होंने <b>Self-Enumeration (SE)</b> किया है और <b>SE ID</b> का मिलान करें।</li>
+                    <li>किसी भी व्यक्ति का डेटा अन्य किसी को प्रकट न करें।</li>
+                    <li>उत्तरदाता को बताएं कि डेटा गोपनीय है, RTI में नहीं दिया जाएगा और केवल समग्र आँकड़े ही प्रकाशित होंगे।</li>
+                    <li>यह डेटा किसी सरकारी योजना की पात्रता/अपात्रता को प्रभावित नहीं करता।</li>
+                </ol>
+                <label class="pe-check-opt" style="background:#F8FAFC;padding:10px;border-radius:8px;border:1px solid #CBD5E1;margin-top:8px;">
+                    <input type="checkbox" id="notice-chk" onchange="document.getElementById('notice-go-btn').disabled = !this.checked;">
+                    <span><b>I have read and understood / मैंने पढ़ और समझ लिया है</b></span>
+                </label>
+                <button type="button" id="notice-go-btn" class="pe-btn-primary" style="width:100%;margin-top:12px;" disabled onclick="goToLocation()">
+                    आगे बढ़ें (Proceed to EB Location) →
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        applyPeTheme();
+        const savedTheme = localStorage.getItem('pe_bg_theme') || 'default';
+        document.getElementById('pe-theme-sel').value = savedTheme;
+
+        function showStep(id) {
+            ['step-login', 'step-otp', 'step-pass', 'step-pin', 'step-notice'].forEach(s => {
+                document.getElementById(s).className = (s === id) ? 'step-active' : 'step-hidden';
+            });
+        }
+
+        function changeBgTheme(val) {
+            localStorage.setItem('pe_bg_theme', val);
+            applyPeTheme();
+        }
+
+        function refreshCaptcha() {
+            const list = ['G4HT1f', 'K9MP3z', 'C2027P', 'B7QX4a'];
+            const cur = document.getElementById('captcha-display').innerText;
+            const next = list[(list.indexOf(cur) + 1) % list.length];
+            document.getElementById('captcha-display').innerText = next;
+            document.getElementById('pe-captcha').value = next;
+        }
+
+        function goStepOTP() {
+            const uid = document.getElementById('pe-uid').value.trim().toLowerCase() || 'e001';
+            localStorage.setItem('pe_user_id', uid);
+            localStorage.setItem('census_user_id', uid);
+            const role = uid.startsWith('s') ? 'supervisor' : 'enumerator';
+            localStorage.setItem('pe_user_role', role);
+            localStorage.setItem('census_user_role', role);
+            showStep('step-otp');
+        }
+
+        function completeAuth() {
+            if (localStorage.getItem('pe_notice_ack') === '1') {
+                goToLocation();
+            } else {
+                showStep('step-notice');
+            }
+        }
+
+        function goToLocation() {
+            localStorage.setItem('pe_notice_ack', '1');
+            window.location.href = 'pe_location.html';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - Houseless Enumeration</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="pe-header">
+            <div class="pe-header-left">
+                <a href="pe_dashboard.html" class="pe-icon-btn">←</a>
+                <span>Houseless Enumeration</span>
+            </div>
+            <div class="pe-header-right">
+                <button class="pe-pill-btn" onclick="togglePeLang()">EN / हिं</button>
+                <a href="pe_dashboard.html" class="pe-icon-btn"><i class="fas fa-home"></i></a>
+            </div>
+        </div>
+
+        <div class="pe-meta-bar">
+            <span>EB: <b id="hl-eb">0003</b></span>
+            <span>Houseless Night: <b>28 Feb 2027</b></span>
+        </div>
+
+        <div style="padding:14px 15px 85px;flex:1;overflow-y:auto;">
+            <div class="pe-rule-box" style="margin-top:0;">
+                <b>बेघर जनसंख्या नियम (Manual Ch.5 p.52 / Ch.7 p.125):</b> वे व्यक्ति जो किसी जनगणना मकान में नहीं रहते, बल्कि फुटपाथ, सड़क किनारे, बस स्टैंड, रेलवे प्लेटफार्म, मंदिर बरामदा, निर्माणाधीन स्थल या पुल के नीचे रहते हैं, उनकी गणना <b>28 फरवरी 2027 की रात्रि</b> को की जाती है। (ध्यान रहे: एक ही परिवार दो जगह न गिना जाए।)
+            </div>
+
+            <div class="pe-card" style="margin:0 0 14px;">
+                <div style="font-weight:700;color:var(--pe-primary);font-size:14px;margin-bottom:10px;">
+                    <i class="fas fa-map-marker-alt"></i> Add / Identify Houseless Household
+                </div>
+
+                <div class="pe-field-group" style="margin-top:6px;">
+                    <label class="pe-field-label">Place Category (स्थान का प्रकार) *</label>
+                    <select id="hl-place-cat" class="pe-select">
+                        <option value="Roadside / Pavement">Roadside / Pavement (सड़क किनारे / फुटपाथ)</option>
+                        <option value="Bus Stand / Railway Platform">Bus Stand / Railway Platform (बस स्टैंड / रेलवे)</option>
+                        <option value="Temple / Dharmshala Verandah">Temple / Mandap / Verandah (मंदिर / बरामदा)</option>
+                        <option value="Under Flyover / Bridge / Hume Pipes">Under Bridge / Hume Pipes (पुल के नीचे / पाइप)</option>
+                        <option value="Construction Site / Brick Kiln Open">Open Construction Site / Brick Kiln (ईंट भट्ठा / खुला स्थान)</option>
+                        <option value="Other Open Area">Other Open Area (अन्य खुला स्थान)</option>
+                    </select>
+                </div>
+
+                <div class="pe-field-group">
+                    <label class="pe-field-label">Exact Landmark / Locality Description *</label>
+                    <input type="text" id="hl-landmark" class="pe-input" placeholder="e.g., Near Bhinai Bus Stand Gate / Hanuman Mandir">
+                </div>
+
+                <div class="pe-field-group">
+                    <label class="pe-field-label">Name of Head / Senior Member *</label>
+                    <input type="text" id="hl-head" class="pe-input" placeholder="मुखिया का नाम">
+                </div>
+
+                <div style="display:flex;gap:10px;">
+                    <div class="pe-field-group" style="flex:1;margin:0 0 12px;">
+                        <label class="pe-field-label">Total Members *</label>
+                        <input type="number" id="hl-mem" class="pe-input" min="1" value="1">
+                    </div>
+                    <div class="pe-field-group" style="flex:1;margin:0 0 12px;">
+                        <label class="pe-field-label">Adult / Child Note</label>
+                        <input type="text" id="hl-note" class="pe-input" placeholder="e.g., 2M, 1F">
+                    </div>
+                </div>
+
+                <div style="display:flex;gap:10px;">
+                    <button type="button" class="pe-btn-outline" style="flex:1;" onclick="saveHouseless(false)">Save Quick Record</button>
+                    <button type="button" class="pe-btn-primary" style="flex:1;" onclick="saveHouseless(true)">Fill Full Q.1–40 →</button>
+                </div>
+            </div>
+
+            <div style="font-weight:700;font-size:13.5px;color:#0F172A;margin:6px 0 8px;">
+                Marked Houseless Households (<span id="hl-cnt">0</span>)
+            </div>
+            <div id="hl-list"></div>
+        </div>
+
+        <div class="pe-bottom-bar">
+            <a href="pe_dashboard.html" class="pe-btn-outline">Dashboard</a>
+            <a href="pe_sync.html" class="pe-btn-primary">Sync Houseless Data →</a>
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        applyPeTheme();
+        const eb = getCurrentEB();
+        document.getElementById('hl-eb').innerText = eb.eb;
+
+        function renderHouseless() {
+            const list = getHouselessList();
+            document.getElementById('hl-cnt').innerText = list.length;
+            const wrap = document.getElementById('hl-list');
+            if (list.length === 0) {
+                wrap.innerHTML = `<div class="pe-card" style="margin:0;text-align:center;color:#64748B;">अभी कोई बेघर परिवार (Houseless) दर्ज नहीं है।</div>`;
+                return;
+            }
+            wrap.innerHTML = list.map((x, idx) => `
+                <div class="pe-card" style="margin:0 0 10px;border-left:5px solid #7C3AED;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <b style="font-size:14px;">HL-${idx + 1}: ${x.head} (${x.members} members)</b>
+                        <span class="${x.status === 'Synced' ? 'badge-synced' : 'badge-incomplete'}">${x.status || 'Pending'}</span>
+                    </div>
+                    <div style="font-size:12.5px;color:#475569;margin-top:4px;">
+                        <div><b>Category:</b> ${x.category}</div>
+                        <div><b>Place:</b> ${x.landmark} ${x.note ? '(' + x.note + ')' : ''}</div>
+                    </div>
+                    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
+                        ${x.status !== 'Synced' ? `<button class="pe-btn-outline pe-btn-sm" style="color:#DC2626;border-color:#FCA5A5;" onclick="delHl('${x.id}')"><i class="fas fa-trash"></i> Remove</button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function saveHouseless(openFullQ) {
+            const cat = document.getElementById('hl-place-cat').value;
+            const landmark = document.getElementById('hl-landmark').value.trim();
+            const head = document.getElementById('hl-head').value.trim();
+            const mem = parseInt(document.getElementById('hl-mem').value) || 1;
+            const note = document.getElementById('hl-note').value.trim();
+
+            if (!landmark || !head) {
+                alert("कृपया सटीक स्थान (Landmark) व मुखिया का नाम भरें।");
+                return;
+            }
+
+            const list = getHouselessList();
+            const rec = {
+                id: 'HL-' + Date.now(),
+                eb: eb.eb,
+                category: cat,
+                landmark,
+                head,
+                members: mem,
+                note,
+                status: 'Pending',
+                createdAt: new Date().toISOString()
+            };
+            list.push(rec);
+            saveHouselessList(list);
+
+            if (openFullQ) {
+                const hhNo = String(900 + list.length).padStart(3, '0');
+                const draft = {
+                    id: 'PE-HL-' + Date.now(),
+                    eb: eb.eb,
+                    buildingNo: 'HL',
+                    chNo: '9999',
+                    lineNo: getNextLineNumberPE(),
+                    hhNo,
+                    presentUse: 'Houseless',
+                    hhType: 'Houseless',
+                    presentMembers: mem,
+                    houseNo: 'HL',
+                    locality: `${cat}: ${landmark}`,
+                    headName: head,
+                    status: 'Incomplete',
+                    seId: '',
+                    members: [{
+                        slNo: 1, q1: head, q2: '01', q3: '1', dob: '', q4b: '35', q5: '2', q6: '', status: 'INCOMPLETE', details: {}
+                    }]
+                };
+                saveHouseholdIntoStore(draft);
+                setPeDraft(draft);
+                window.location.href = 'pe_member_q1_6.html?sl=1';
+                return;
+            }
+
+            document.getElementById('hl-landmark').value = '';
+            document.getElementById('hl-head').value = '';
+            document.getElementById('hl-note').value = '';
+            renderHouseless();
+            alert("बेघर परिवार स्थान व विवरण सफलतापूर्वक सहेजा गया!");
+        }
+
+        function delHl(id) {
+            if (!confirm('इस बेघर प्रविष्टि को हटाएं?')) return;
+            saveHouselessList(getHouselessList().filter(x => x.id !== id));
+            renderHouseless();
+        }
+
+        renderHouseless();
+    </script>
+</body>
+</html>

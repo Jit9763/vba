@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - Revisional Round</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="pe-header">
+            <div class="pe-header-left">
+                <a href="pe_dashboard.html" class="pe-icon-btn">←</a>
+                <span>Revisional Round (पुनरीक्षण चक्र)</span>
+            </div>
+            <div class="pe-header-right">
+                <button class="pe-pill-btn" onclick="togglePeLang()">EN / हिं</button>
+                <a href="pe_dashboard.html" class="pe-icon-btn"><i class="fas fa-home"></i></a>
+            </div>
+        </div>
+
+        <div class="pe-meta-bar">
+            <span>EB: <b id="rev-eb">0003</b></span>
+            <span>Ref Time: <b>00:00 hrs, 1 Mar 2027</b></span>
+        </div>
+
+        <div style="padding:14px 15px 85px;flex:1;overflow-y:auto;">
+            <div class="pe-rule-box" style="margin-top:0;">
+                <b>पुनरीक्षण चक्र नियम (Manual Section 8, p.126):</b> जनगणना की संदर्भ तिथि (<b>1 मार्च 2027, प्रातः 00:00 बजे</b>) तक हुए <b>नवजात शिशु के जन्म</b>, <b>किसी सदस्य की मृत्यु</b>, या <b>नए परिवार/आगंतुक</b> के आगमन को अपडेट करने हेतु उपयोग करें।
+            </div>
+
+            <div class="pe-card" style="margin:0 0 14px;">
+                <div style="font-weight:700;color:var(--pe-primary);font-size:14px;margin-bottom:10px;">
+                    <i class="fas fa-sync-alt"></i> Revisional Change Entry
+                </div>
+
+                <div class="pe-field-group" style="margin-top:6px;">
+                    <label class="pe-field-label">Select Change Reason (संशोधन का कारण) *</label>
+                    <select id="rev-reason" class="pe-select" onchange="onReasonChange()">
+                        <option value="Birth">1. New Birth before 00:00 hrs 1st March 2027 (नवजात जन्म)</option>
+                        <option value="Death">2. Death of an enumerated member (सदस्य की मृत्यु)</option>
+                        <option value="Visitor">3. Unenumerated Visitor staying over Ref. Moment (आगंतुक)</option>
+                        <option value="NewHousehold">4. New Normal Household Moved Into EB (नया परिवार आया)</option>
+                    </select>
+                </div>
+
+                <div id="rev-rule-guide" class="pe-ahl-box" style="font-size:12px;color:#1E3A8A;margin-top:4px;"></div>
+
+                <div id="hh-sel-wrap" class="pe-field-group">
+                    <label class="pe-field-label">Select Target Household (लक्षित परिवार चुनें) *</label>
+                    <select id="rev-hh" class="pe-select"></select>
+                </div>
+
+                <div class="pe-field-group">
+                    <label class="pe-field-label">Revisional Remarks (विवरण / टिप्पणी)</label>
+                    <input type="text" id="rev-note" class="pe-input" placeholder="e.g., Baby boy born on 27 Feb 2027 to Rekha Devi">
+                </div>
+
+                <button type="button" class="pe-btn-primary" style="width:100%;" onclick="applyRevisional()">
+                    Log Revisional Entry &amp; Open Household →
+                </button>
+            </div>
+
+            <div style="font-weight:700;font-size:13.5px;color:#0F172A;margin:6px 0 8px;">
+                Revisional Round Activity Log (<span id="rev-cnt">0</span>)
+            </div>
+            <div id="rev-log"></div>
+        </div>
+
+        <div class="pe-bottom-bar">
+            <a href="pe_dashboard.html" class="pe-btn-outline">Dashboard</a>
+            <a href="pe_sync.html" class="pe-btn-primary">Sync Updated Data →</a>
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        applyPeTheme();
+        const user = getPeUser();
+        const eb = getCurrentEB();
+        document.getElementById('rev-eb').innerText = eb.eb;
+
+        const ruleGuides = {
+            Birth: "<b>नवजात शिशु (Birth):</b> परिवार के अंत में नया Serial Number जोड़ें, Q.1–Q.40 भरें (उम्र 0 वर्ष रखें), और <b>माँ के Q.31 (जीवित बच्चे), Q.32 (कभी जन्मे बच्चे) व Q.33 (गत वर्ष जन्म)</b> को भी अवश्य अपडेट करें!",
+            Death: "<b>मृत्यु (Death):</b> मृत सदस्य का विवरण हटाएं — <b>ध्यान रहे शेष सदस्यों के Serial Number न बदलें!</b> यदि मुखिया की मृत्यु हुई हो तो नया मुखिया चुनकर सभी के <b>Q.2</b> अपडेट करें, व माँ का <b>Q.31 (जीवित बच्चे)</b> घटाएं।",
+            Visitor: "<b>आगंतुक (Visitor):</b> जो व्यक्ति संदर्भ क्षण पर परिवार में उपस्थित हो व अन्यत्र प्रगणित न हुआ हो, उसे परिवार में नए सदस्य के रूप में जोड़ें।",
+            NewHousehold: "<b>नया परिवार (New Household Moved In):</b> EB में नया सामान्य परिवार आया हो तो New Building/CH/HH प्रविष्टि स्क्रीन खोलकर पूर्ण प्रविष्टि करें।"
+        };
+
+        function onReasonChange() {
+            const r = document.getElementById('rev-reason').value;
+            document.getElementById('rev-rule-guide').innerHTML = ruleGuides[r];
+            document.getElementById('hh-sel-wrap').style.display = r === 'NewHousehold' ? 'none' : 'block';
+        }
+        onReasonChange();
+
+        const hhs = getPeHouseholds();
+        const sel = document.getElementById('rev-hh');
+        hhs.forEach(h => {
+            sel.innerHTML += `<option value="${h.id}">HH ${h.hhNo} - ${h.headName} (CH: ${h.chNo}, Members: ${(h.members||[]).length})</option>`;
+        });
+
+        function renderLog() {
+            const logs = JSON.parse(localStorage.getItem('pe_revisional_' + user.id) || '[]');
+            document.getElementById('rev-cnt').innerText = logs.length;
+            const wrap = document.getElementById('rev-log');
+            if (logs.length === 0) {
+                wrap.innerHTML = `<div class="pe-card" style="margin:0;text-align:center;color:#64748B;">अभी तक Revisional Round का कोई संशोधन दर्ज नहीं हुआ है।</div>`;
+                return;
+            }
+            wrap.innerHTML = logs.slice().reverse().map(l => `
+                <div class="pe-card" style="margin:0 0 10px;border-left:5px solid #0F766E;">
+                    <div style="display:flex;justify-content:space-between;font-size:13px;">
+                        <b>${l.reason}</b>
+                        <span style="color:#64748B;font-size:11px;">${new Date(l.ts).toLocaleString()}</span>
+                    </div>
+                    <div style="font-size:12.5px;color:#334155;margin-top:4px;">
+                        <b>Target:</b> ${l.hhLabel}<br>
+                        <b>Note:</b> ${l.note || '-'}
+                    </div>
+                </div>
+            `).join('');
+        }
+        renderLog();
+
+        function applyRevisional() {
+            const reason = document.getElementById('rev-reason').value;
+            const note = document.getElementById('rev-note').value.trim();
+            const logs = JSON.parse(localStorage.getItem('pe_revisional_' + user.id) || '[]');
+
+            if (reason === 'NewHousehold') {
+                logs.push({ reason, hhLabel: 'New Household Entry', note, ts: new Date().toISOString() });
+                localStorage.setItem('pe_revisional_' + user.id, JSON.stringify(logs));
+                window.location.href = 'pe_household.html';
+                return;
+            }
+
+            const hhId = sel.value;
+            const hh = hhs.find(h => h.id === hhId);
+            if (!hh) {
+                alert("कृपया कम से कम एक परिवार चुनें (या पहले HOUSEHOLD ENTRY में परिवार जोड़ें)।");
+                return;
+            }
+            hh.status = 'Pending';
+            hh.revisionalNote = `${reason}: ${note}`;
+            saveHouseholdIntoStore(hh);
+            setPeDraft(hh);
+
+            logs.push({ reason, hhLabel: `HH ${hh.hhNo} (${hh.headName})`, note, ts: new Date().toISOString() });
+            localStorage.setItem('pe_revisional_' + user.id, JSON.stringify(logs));
+            window.location.href = 'pe_members_list.html';
+        }
+    </script>
+</body>
+</html>

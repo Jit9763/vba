@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - View Summary</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+        .kpi-card { background: #fff; border: 1px solid #CBD5E1; border-radius: 10px; padding: 12px; text-align: center; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05); }
+        .kpi-num { font-size: 24px; font-weight: 800; color: var(--pe-primary); }
+        .kpi-lbl { font-size: 11.5px; color: #475569; font-weight: 600; margin-top: 2px; }
+        .stat-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #E2E8F0; font-size: 13px; }
+        .stat-row:last-child { border-bottom: none; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="pe-header">
+            <div class="pe-header-left">
+                <a href="pe_dashboard.html" class="pe-icon-btn">←</a>
+                <span>View Summary (EB सारांश)</span>
+            </div>
+            <div class="pe-header-right">
+                <button class="pe-pill-btn" onclick="togglePeLang()">EN / हिं</button>
+                <a href="pe_dashboard.html" class="pe-icon-btn"><i class="fas fa-home"></i></a>
+            </div>
+        </div>
+
+        <div class="pe-meta-bar">
+            <span>EB No: <b id="vs-eb">0003</b></span>
+            <span>User: <b id="vs-user">e001</b></span>
+        </div>
+
+        <div style="padding:14px 15px 80px;flex:1;overflow-y:auto;">
+            <div class="pe-ahl-box" style="margin-top:0;">
+                <div style="font-weight:700;color:var(--pe-primary);margin-bottom:4px;">Location Snapshot (स्थान विवरण)</div>
+                <div id="loc-line" style="font-size:12.5px;color:#334155;"></div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-num" id="k-houses">0</div>
+                    <div class="kpi-lbl">Enumerated Houses<br>(जनगणना मकान)</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-num" id="k-hh">0</div>
+                    <div class="kpi-lbl">Total Households<br>(कुल परिवार)</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-num" id="k-pop" style="color:#16A34A;">0</div>
+                    <div class="kpi-lbl">Total Population<br>(कुल जनसंख्या)</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-num" id="k-hl" style="color:#7C3AED;">0</div>
+                    <div class="kpi-lbl">Houseless Families<br>(बेघर परिवार)</div>
+                </div>
+            </div>
+
+            <div class="pe-card" style="margin:0 0 12px;">
+                <div style="font-weight:700;font-size:14px;color:var(--pe-primary);margin-bottom:8px;">
+                    <i class="fas fa-venus-mars"></i> Population Gender Breakdown (लिंगवार विवरण)
+                </div>
+                <div class="stat-row"><span>Males (पुरुष - Code 1)</span><b id="s-m">0</b></div>
+                <div class="stat-row"><span>Females (महिला - Code 2)</span><b id="s-f">0</b></div>
+                <div class="stat-row"><span>Transgender Persons (ट्रांसजेंडर - Code 3)</span><b id="s-tgp">0</b></div>
+                <div class="stat-row"><span>Literate Members (साक्षर - Q.15a=1)</span><b id="s-lit">0</b></div>
+                <div class="stat-row"><span>Total Workers (Q.18 Code 1/2/3)</span><b id="s-wrk">0</b></div>
+            </div>
+
+            <div class="pe-card" style="margin:0 0 12px;">
+                <div style="font-weight:700;font-size:14px;color:var(--pe-primary);margin-bottom:8px;">
+                    <i class="fas fa-tasks"></i> Household Sync &amp; Completion Progress
+                </div>
+                <div class="stat-row"><span>Normal Households</span><b id="s-norm">0</b></div>
+                <div class="stat-row"><span>Institutional Households</span><b id="s-inst">0</b></div>
+                <div class="stat-row"><span>Self-Enumerated (SE ID) Verified</span><b id="s-se">0</b></div>
+                <div class="stat-row"><span>Synced Households (सर्वर पर सिंक)</span><b id="s-syn" style="color:#16A34A;">0</b></div>
+                <div class="stat-row"><span>Pending Sync Households (सिंक हेतु शेष)</span><b id="s-pen" style="color:#D97706;">0</b></div>
+                <div class="stat-row"><span>Incomplete Households (सदस्य विवरण शेष)</span><b id="s-inc" style="color:#DC2626;">0</b></div>
+            </div>
+        </div>
+
+        <div class="pe-bottom-bar">
+            <a href="pe_dashboard.html" class="pe-btn-outline">Dashboard</a>
+            <a href="pe_sync.html" class="pe-btn-primary">Go to Sync →</a>
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        applyPeTheme();
+        const user = getPeUser();
+        const eb = getCurrentEB();
+        const hhs = getPeHouseholds();
+        const hl = getHouselessList();
+
+        document.getElementById('vs-eb').innerText = eb.eb;
+        document.getElementById('vs-user').innerText = user.id;
+        document.getElementById('loc-line').innerText = `${eb.village} | Tehsil: ${eb.tehsil} | Dist: ${eb.district} (AHL Pop: ${eb.ahlPop})`;
+
+        const chSet = new Set(hhs.map(h => h.chNo).filter(Boolean));
+        let pop = 0, m = 0, f = 0, tgp = 0, lit = 0, wrk = 0;
+        let norm = 0, inst = 0, se = 0, syn = 0, pen = 0, inc = 0;
+
+        hhs.forEach(h => {
+            if (h.hhType === 'Institution') inst++; else norm++;
+            if (h.seId) se++;
+            if (h.status === 'Synced') syn++;
+            else if (h.status === 'Pending') pen++;
+            else inc++;
+
+            (h.members || []).forEach(mem => {
+                pop++;
+                if (mem.q3 === '1') m++;
+                else if (mem.q3 === '2') f++;
+                else if (mem.q3 === '3') tgp++;
+                const d = mem.details || {};
+                if (d.q15a === '1') lit++;
+                if (['1', '2', '3'].includes(String(d.q18))) wrk++;
+            });
+        });
+
+        document.getElementById('k-houses').innerText = chSet.size;
+        document.getElementById('k-hh').innerText = hhs.length;
+        document.getElementById('k-pop').innerText = pop;
+        document.getElementById('k-hl').innerText = hl.length;
+        document.getElementById('s-m').innerText = m;
+        document.getElementById('s-f').innerText = f;
+        document.getElementById('s-tgp').innerText = tgp;
+        document.getElementById('s-lit').innerText = lit;
+        document.getElementById('s-wrk').innerText = wrk;
+        document.getElementById('s-norm').innerText = norm;
+        document.getElementById('s-inst').innerText = inst;
+        document.getElementById('s-se').innerText = se;
+        document.getElementById('s-syn').innerText = syn;
+        document.getElementById('s-pen').innerText = pen;
+        document.getElementById('s-inc').innerText = inc;
+    </script>
+</body>
+</html>

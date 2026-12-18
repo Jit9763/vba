@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - Census House Enumeration</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="pe-header">
+            <div class="pe-header-left">
+                <a href="pe_dashboard.html" class="pe-icon-btn">←</a>
+                <span>Census House Enumeration</span>
+            </div>
+            <div class="pe-header-right">
+                <a href="pe_dashboard.html" class="pe-icon-btn"><i class="fas fa-home"></i></a>
+            </div>
+        </div>
+
+        <div style="padding:12px 15px;flex:1;overflow-y:auto;padding-bottom:80px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <span style="font-size:13px;font-weight:700;">Enumeration Block No. : <span id="eb-num" style="color:var(--pe-primary);">0003</span></span>
+                <button type="button" class="pe-btn-primary pe-btn-sm" style="border-radius:6px;" onclick="resetAllFields()">Reset</button>
+            </div>
+
+            <!-- Search Head of Household -->
+            <div class="pe-field-group" style="margin-top:4px;">
+                <div class="pe-inline-row" style="position:relative;">
+                    <input type="text" id="search-hoh" class="pe-input" placeholder="Search Head of Household (AHL से खोजें)..." oninput="filterByHead(this.value)" style="padding-right:34px;">
+                    <i class="fas fa-search" style="position:absolute;right:12px;color:#64748B;"></i>
+                </div>
+                <div id="hoh-suggestions" style="display:none;border:1px solid #CBD5E1;border-radius:6px;background:#fff;max-height:140px;overflow-y:auto;margin-top:4px;box-shadow:0 4px 10px rgba(0,0,0,0.08);"></div>
+            </div>
+
+            <!-- Building Number + NEW BN -->
+            <div class="pe-inline-row" style="margin-bottom:12px;">
+                <div class="pe-floating-wrap" style="flex:1;margin-top:0;">
+                    <label>Building Number</label>
+                    <select id="sel-bn" class="pe-select" onchange="onSelectBN(this.value)"></select>
+                </div>
+                <button type="button" class="pe-btn-primary pe-btn-sm" style="border-radius:6px;padding:11px 12px;" onclick="promptNewBN()">NEW BN</button>
+            </div>
+
+            <!-- Census House Number + NEW CH (starts 9001 per Manual 6.2.5) -->
+            <div class="pe-inline-row" style="margin-bottom:12px;">
+                <div class="pe-floating-wrap" style="flex:1;margin-top:0;">
+                    <label>Select Census House Number</label>
+                    <select id="sel-ch" class="pe-select" onchange="onSelectCH(this.value)"></select>
+                </div>
+                <button type="button" class="pe-btn-primary pe-btn-sm" style="border-radius:6px;padding:11px 12px;" onclick="createNewCH()">NEW CH</button>
+            </div>
+
+            <!-- Line Number + NEW HH -->
+            <div class="pe-inline-row" style="margin-bottom:8px;">
+                <div class="pe-floating-wrap" style="flex:1;margin-top:0;">
+                    <label>Select Line number</label>
+                    <select id="sel-line" class="pe-select" onchange="onSelectLine(this.value)"></select>
+                </div>
+                <button type="button" class="pe-btn-primary pe-btn-sm" style="border-radius:6px;padding:11px 12px;" onclick="createNewHH()">NEW HH</button>
+            </div>
+
+            <div style="font-size:12.5px;margin:8px 0;font-weight:600;color:#334155;">
+                HH Number as per HLO : <span id="hlo-hh-no" style="color:var(--pe-primary);">-</span>
+            </div>
+
+            <!-- AS PER HLO -->
+            <div class="pe-ahl-box">
+                <div style="text-align:center;font-weight:700;color:var(--pe-primary);font-size:12px;margin-bottom:6px;">AS PER HLO (प्रथम चरण AHL विवरण)</div>
+                <div class="pe-ahl-row"><span>Actual Use of Census House :</span><b id="hlo-use">-</b></div>
+                <div class="pe-ahl-row"><span>Number of Members :</span><b id="hlo-mem">-</b></div>
+                <div class="pe-ahl-row"><span>Name of the Head of HH :</span><b id="hlo-head">-</b></div>
+            </div>
+
+            <!-- AS PER PE -->
+            <div style="text-align:center;font-weight:700;color:#0F172A;font-size:13px;margin:14px 0 10px;">AS PER PE (द्वितीय चरण की वर्तमान स्थिति)</div>
+
+            <div class="pe-floating-wrap" style="margin-bottom:14px;">
+                <label>Present Use of Census House</label>
+                <select id="pe-present-use" class="pe-select" onchange="onUseChange()"></select>
+            </div>
+
+            <!-- Institutional Details (Auto-enabled if Institution selected - Manual p.48 Situation 4) -->
+            <div id="inst-box" class="pe-floating-wrap" style="display:none;margin-bottom:14px;">
+                <label>Details of Institutional Household</label>
+                <input type="text" id="pe-inst-detail" class="pe-input" placeholder="उदा. Govt Boys Hostel / Old-age Home / Jail आदि">
+            </div>
+
+            <div id="res-fields">
+                <div class="pe-floating-wrap" style="margin-bottom:14px;">
+                    <label>Present number of members in the household</label>
+                    <input type="number" id="pe-members-cnt" class="pe-input" min="1" placeholder="सदस्यों की वर्तमान संख्या दर्ज करें">
+                </div>
+                <div style="font-size:12px;color:#475569;margin:-8px 0 12px;">
+                    Type of HH (Auto): <b id="auto-hh-type" style="color:var(--pe-primary);">Normal</b>
+                </div>
+            </div>
+
+            <div class="pe-floating-wrap" style="margin-bottom:14px;">
+                <label>House Number</label>
+                <input type="text" id="pe-house-no" class="pe-input" placeholder="मकान नम्बर दर्ज करें">
+            </div>
+
+            <div class="pe-floating-wrap" style="margin-bottom:8px;">
+                <label>Locality / Hamlet</label>
+                <input type="text" id="pe-locality" class="pe-input" placeholder="मोहल्ला / कॉलोनी / ढाणी का नाम">
+            </div>
+            <div style="text-align:right;margin-bottom:14px;">
+                <button type="button" class="pe-btn-primary pe-btn-sm" style="border-radius:16px;" onclick="repeatLocality()">Repeat</button>
+            </div>
+
+            <div class="pe-rule-box">
+                <b>नियम (Manual 6.1.4 &amp; 6.2):</b> नया मकान (New BN / New CH) जोड़ने पर मकान नम्बर <b>9001</b> से स्वतः शुरू होगा। यदि मकान खाली (Vacant), गैर-आवासीय (Non-residential), लॉक्ड या ध्वस्त (Demolished) है तो सीधे सेव हो जाएगा।
+            </div>
+        </div>
+
+        <div class="pe-bottom-bar">
+            <button type="button" class="pe-btn-outline" onclick="history.back()">Previous</button>
+            <button type="button" class="pe-btn-primary" id="btn-proceed" onclick="proceedPE()">Proceed</button>
+        </div>
+    </div>
+
+    <!-- Self Enumeration (SE ID) Modal (Manual p.53 screenshot) -->
+    <div id="se-modal" class="pe-modal">
+        <div class="pe-modal-box">
+            <div style="background:var(--pe-primary);color:#fff;margin:-18px -18px 16px;padding:12px 16px;font-weight:700;font-size:15px;border-radius:14px 14px 0 0;">
+                Self Enumeration (स्व-गणना)
+            </div>
+            <p style="font-size:14px;font-weight:700;text-align:center;margin:8px 0 14px;">
+                Whether the Household has done Self Enumeration?<br>
+                <span style="font-size:12px;font-weight:500;color:#475569;">क्या इस परिवार ने स्व-गणना (SE) की है?</span>
+            </p>
+            <div class="pe-btn-row" style="justify-content:center;margin-bottom:14px;">
+                <button type="button" id="se-yes-btn" class="pe-btn-outline pe-btn-sm" style="min-width:90px;" onclick="setHasSE(true)">Yes (हाँ)</button>
+                <button type="button" id="se-no-btn" class="pe-btn-primary pe-btn-sm" style="min-width:90px;" onclick="setHasSE(false)">No (नहीं)</button>
+            </div>
+
+            <div id="se-id-wrap" style="display:none;">
+                <div class="pe-floating-wrap" style="margin-bottom:8px;">
+                    <label>Enter your SE ID (P + 11 digits)</label>
+                    <input type="text" id="se-id-input" class="pe-input" placeholder="e.g. P12345678901" style="text-transform:uppercase;">
+                </div>
+                <div style="font-size:11px;color:#475569;margin-bottom:10px;">
+                    Demo SE IDs: <a href="javascript:fillDemoSE('P12345678901')" style="color:#1D4ED8;">P12345678901</a> | <a href="javascript:fillDemoSE('P20270003001')" style="color:#1D4ED8;">P20270003001</a>
+                </div>
+                <div id="se-preview" style="display:none;background:#ECFDF5;border:1px solid #86EFAC;border-radius:8px;padding:10px;font-size:12px;margin-bottom:10px;"></div>
+            </div>
+
+            <div class="pe-btn-row" style="margin-top:16px;">
+                <button type="button" class="pe-btn-outline" style="flex:1;" onclick="document.getElementById('se-modal').style.display='none'">Previous</button>
+                <button type="button" class="pe-btn-primary" style="flex:1;" onclick="continueFromSE()">Proceed</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        applyPeTheme();
+        const eb = getCurrentEB();
+        document.getElementById('eb-num').innerText = eb.eb;
+
+        const ahlList = getAhlPreloadList();
+        const useSel = document.getElementById('pe-present-use');
+        PE_CODES.presentUseOptions.forEach(u => {
+            const o = document.createElement('option'); o.value = u; o.innerText = u; useSel.appendChild(o);
+        });
+
+        let selectedAhl = null;
+        let isNewBN = false, isNewCH = false, isNewHH = false;
+        let hasSE = false;
+
+        function populateDropdowns() {
+            const bnSel = document.getElementById('sel-bn');
+            const chSel = document.getElementById('sel-ch');
+            const lnSel = document.getElementById('sel-line');
+
+            const bns = [...new Set(ahlList.map(x => x.bldg))];
+            const chs = [...new Set(ahlList.map(x => x.ch))];
+            const lns = [...new Set(ahlList.map(x => x.line))];
+
+            bnSel.innerHTML = '<option value="">-- Select Building No. --</option>' + bns.map(b => `<option value="${b}">${b}</option>`).join('');
+            chSel.innerHTML = '<option value="">-- Select CH No. --</option>' + chs.map(c => `<option value="${c}">${c}</option>`).join('');
+            lnSel.innerHTML = '<option value="">-- Select Line No. --</option>' + lns.map(l => `<option value="${l}">${l}</option>`).join('');
+        }
+        populateDropdowns();
+
+        function applyAhlRecord(rec) {
+            selectedAhl = rec;
+            if (!rec) return;
+            isNewBN = isNewCH = isNewHH = false;
+            ensureOption('sel-bn', rec.bldg);
+            ensureOption('sel-ch', rec.ch);
+            ensureOption('sel-line', rec.line);
+            document.getElementById('hlo-hh-no').innerText = rec.line;
+            document.getElementById('hlo-use').innerText = rec.use;
+            document.getElementById('hlo-mem').innerText = rec.mem;
+            document.getElementById('hlo-head').innerText = rec.head;
+            document.getElementById('pe-present-use').value = rec.use;
+            document.getElementById('pe-members-cnt').value = rec.mem > 0 ? rec.mem : '';
+            document.getElementById('pe-locality').value = rec.locality || '';
+            onUseChange();
+        }
+
+        function ensureOption(selId, val) {
+            const s = document.getElementById(selId);
+            if (![...s.options].some(o => o.value === val)) {
+                const o = document.createElement('option'); o.value = val; o.innerText = val; s.appendChild(o);
+            }
+            s.value = val;
+        }
+
+        function filterByHead(q) {
+            const box = document.getElementById('hoh-suggestions');
+            q = q.trim().toLowerCase();
+            if (!q || ahlList.length === 0) { box.style.display = 'none'; return; }
+            const hits = ahlList.filter(r => r.head.toLowerCase().includes(q) || r.bldg.includes(q) || r.ch.includes(q));
+            if (hits.length === 0) { box.style.display = 'none'; return; }
+            box.innerHTML = hits.map(r => `<div style="padding:8px 10px;border-bottom:1px solid #F1F5F9;cursor:pointer;font-size:12.5px;" onclick='pickHead("${r.line}")'><b>${r.head}</b> — BN: ${r.bldg}, CH: ${r.ch} (${r.use})</div>`).join('');
+            box.style.display = 'block';
+        }
+
+        function pickHead(lineNo) {
+            document.getElementById('hoh-suggestions').style.display = 'none';
+            const rec = ahlList.find(x => x.line === lineNo);
+            if (rec) {
+                document.getElementById('search-hoh').value = rec.head;
+                applyAhlRecord(rec);
+            }
+        }
+
+        function onSelectBN(bn) {
+            const rec = ahlList.find(x => x.bldg === bn);
+            if (rec) applyAhlRecord(rec);
+        }
+        function onSelectCH(ch) {
+            const rec = ahlList.find(x => x.ch === ch);
+            if (rec) applyAhlRecord(rec);
+        }
+        function onSelectLine(ln) {
+            const rec = ahlList.find(x => x.line === ln);
+            if (rec) applyAhlRecord(rec);
+        }
+
+        function promptNewBN() {
+            const bn = prompt("नया भवन नम्बर (New Building No.) दर्ज करें (जैसे 0011 या 13/1):", "0011");
+            if (!bn) return;
+            ensureOption('sel-bn', bn);
+            isNewBN = true;
+            createNewCH();
+            document.getElementById('hlo-use').innerText = 'NEW BUILDING';
+            document.getElementById('hlo-mem').innerText = '-';
+            document.getElementById('hlo-head').innerText = 'New Household';
+        }
+
+        function createNewCH() {
+            const newCh = getNextNewChNo();
+            ensureOption('sel-ch', newCh);
+            const newLn = getNextLineNumberPE();
+            ensureOption('sel-line', newLn);
+            document.getElementById('hlo-hh-no').innerText = newLn;
+            isNewCH = true;
+            alert(`नया जनगणना मकान (New CH) क्रमांक ${newCh} स्वतः आवंटित हुआ (नियम 6.2.5: 9001 से प्रारंभ)।`);
+        }
+
+        function createNewHH() {
+            const newLn = getNextLineNumberPE();
+            ensureOption('sel-line', newLn);
+            document.getElementById('hlo-hh-no').innerText = newLn;
+            isNewHH = true;
+            document.getElementById('pe-present-use').value = 'Residence';
+            onUseChange();
+        }
+
+        function resetAllFields() {
+            populateDropdowns();
+            document.getElementById('search-hoh').value = '';
+            document.getElementById('hlo-hh-no').innerText = '-';
+            document.getElementById('hlo-use').innerText = '-';
+            document.getElementById('hlo-mem').innerText = '-';
+            document.getElementById('hlo-head').innerText = '-';
+            document.getElementById('pe-members-cnt').value = '';
+            document.getElementById('pe-house-no').value = '';
+            document.getElementById('pe-locality').value = '';
+            document.getElementById('pe-inst-detail').value = '';
+        }
+
+        function onUseChange() {
+            const u = document.getElementById('pe-present-use').value;
+            const isNonRes = ["Non-residential", "Vacant", "Locked", "Demolished"].includes(u);
+            const isInst = u.includes("Institution");
+            document.getElementById('inst-box').style.display = isInst ? 'block' : 'none';
+            document.getElementById('res-fields').style.display = isNonRes ? 'none' : 'block';
+            document.getElementById('auto-hh-type').innerText = isInst ? 'Institutional (संस्थागत)' : 'Normal (सामान्य)';
+            document.getElementById('btn-proceed').innerText = isNonRes ? 'Save Record (गैर-आवासीय/खाली सेव करें)' : 'Proceed';
+        }
+        onUseChange();
+
+        function repeatLocality() {
+            const last = localStorage.getItem('pe_last_locality') || 'Bazar Mohalla';
+            document.getElementById('pe-locality').value = last;
+        }
+
+        function buildDraftObj() {
+            const use = document.getElementById('pe-present-use').value;
+            const bn = document.getElementById('sel-bn').value || '0011';
+            const ch = document.getElementById('sel-ch').value || getNextNewChNo();
+            const ln = document.getElementById('sel-line').value || getNextLineNumberPE();
+            const memCnt = parseInt(document.getElementById('pe-members-cnt').value) || 0;
+            const loc = document.getElementById('pe-locality').value.trim();
+            if (loc) localStorage.setItem('pe_last_locality', loc);
+
+            return {
+                id: 'PE-HH-' + Date.now(),
+                eb: eb.eb,
+                buildingNo: bn,
+                chNo: ch,
+                lineNo: ln,
+                hhNo: ln,
+                presentUse: use,
+                instDetail: document.getElementById('pe-inst-detail').value.trim(),
+                hhType: use.includes('Institution') ? 'Institutional' : 'Normal',
+                presentMembers: memCnt,
+                houseNo: document.getElementById('pe-house-no').value.trim() || '-',
+                locality: loc || '-',
+                headName: selectedAhl ? selectedAhl.head : 'New Head',
+                status: 'Incomplete',
+                seId: '',
+                members: []
+            };
+        }
+
+        function proceedPE() {
+            const use = document.getElementById('pe-present-use').value;
+            const isNonRes = ["Non-residential", "Vacant", "Locked", "Demolished"].includes(use);
+            if (!isNonRes) {
+                const mem = parseInt(document.getElementById('pe-members-cnt').value);
+                if (!mem || mem < 1) {
+                    alert("कृपया परिवार में सदस्यों की वर्तमान संख्या (न्यूनतम 1) दर्ज करें।");
+                    return;
+                }
+                if (use.includes('Institution') && !document.getElementById('pe-inst-detail').value.trim()) {
+                    alert("कृपया संस्थागत परिवार का विवरण (जैसे Hostel / Old-age home) दर्ज करें।");
+                    return;
+                }
+            }
+            const draft = buildDraftObj();
+            setPeDraft(draft);
+
+            if (isNonRes) {
+                saveHouseholdIntoStore(draft);
+                alert(`AHL अपडेट (${use}) सफलतापूर्वक सेव हो गया (Manual 6.1.4)!`);
+                window.location.href = 'pe_dashboard.html';
+                return;
+            }
+            document.getElementById('se-modal').style.display = 'flex';
+        }
+
+        function setHasSE(flag) {
+            hasSE = flag;
+            document.getElementById('se-id-wrap').style.display = flag ? 'block' : 'none';
+            document.getElementById('se-yes-btn').className = flag ? 'pe-btn-primary pe-btn-sm' : 'pe-btn-outline pe-btn-sm';
+            document.getElementById('se-no-btn').className = !flag ? 'pe-btn-primary pe-btn-sm' : 'pe-btn-outline pe-btn-sm';
+        }
+
+        function fillDemoSE(id) {
+            document.getElementById('se-id-input').value = id;
+            const rec = PE_CODES.sampleSEIDs[id];
+            const prev = document.getElementById('se-preview');
+            if (rec) {
+                prev.style.display = 'block';
+                prev.innerHTML = `<b>SE Data Found!</b> मुखिया: ${rec.headName} | सदस्य: ${rec.membersCount} | मकान: ${rec.houseNo}, ${rec.locality}`;
+            }
+        }
+
+        function continueFromSE() {
+            const draft = getPeDraft();
+            if (hasSE) {
+                const sid = document.getElementById('se-id-input').value.trim().toUpperCase();
+                if (!/^P\d{11}$/.test(sid)) {
+                    alert("नियम 6.4.2: SE ID 'P' से शुरू होने वाली 11 अंकों की संख्या होनी चाहिए (जैसे P12345678901)!");
+                    return;
+                }
+                draft.seId = sid;
+                const seRec = PE_CODES.sampleSEIDs[sid];
+                if (seRec) {
+                    draft.headName = seRec.headName;
+                    draft.presentMembers = seRec.membersCount;
+                    draft.houseNo = seRec.houseNo;
+                    draft.locality = seRec.locality;
+                    draft.members = seRec.members.map((m, idx) => ({
+                        slNo: idx + 1, ...m, status: 'INCOMPLETE', details: {}
+                    }));
+                    draft.status = 'Incomplete';
+                    saveHouseholdIntoStore(draft);
+                    window.location.href = 'pe_members_list.html';
+                    return;
+                }
+            }
+            setPeDraft(draft);
+            window.location.href = 'pe_member_q1_6.html?sl=1';
+        }
+    </script>
+</body>
+</html>

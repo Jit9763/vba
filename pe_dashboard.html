@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - Dashboard</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="pe-header">
+            <div class="pe-header-left">
+                <a href="pe_location.html" class="pe-icon-btn">←</a>
+                <span>Census of India - 2027</span>
+            </div>
+            <div class="pe-header-right">
+                <button class="pe-pill-btn" onclick="togglePeLang()" id="lang-btn">हिन्दी / EN</button>
+                <button class="pe-icon-btn" onclick="togglePeDrawer()"><i class="fas fa-bars"></i></button>
+            </div>
+        </div>
+
+        <div class="pe-logo-block" style="margin:12px 0 6px;">
+            <div class="pe-logo-row">
+                <img src="census_logo.webp" class="pe-logo-img" style="width:52px;height:52px;" alt="Logo">
+                <div style="text-align:left;">
+                    <div style="font-weight:700;font-size:16px;color:#0F172A;">Population Enumeration</div>
+                    <div style="font-size:11px;color:#475569;" id="sub-user">User: e001</div>
+                </div>
+            </div>
+        </div>
+
+        <div style="padding:4px 15px 10px;">
+            <div style="border:1.5px solid #334155;border-radius:10px;padding:8px 12px;text-align:center;font-weight:700;font-size:14px;background:#F8FAFC;">
+                Enumeration Block Number : <span id="dash-eb" style="color:var(--pe-primary);">0003</span>
+            </div>
+            <div id="live-counts" style="display:flex;justify-content:space-around;font-size:11.5px;margin-top:8px;background:#EFF6FF;padding:6px 8px;border-radius:8px;color:#1E3A8A;font-weight:600;"></div>
+        </div>
+
+        <div class="pe-dash-grid" id="pe-grid">
+            <!-- 1. HOUSEHOLD ENTRY -->
+            <a href="pe_household.html" class="pe-tile">
+                <div class="pe-tile-icon" style="background:#DCFCE7;color:#16A34A;"><i class="fas fa-edit"></i></div>
+                <div class="pe-tile-title">HOUSEHOLD ENTRY</div>
+                <div class="pe-tile-sub">परिवार प्रविष्टि</div>
+            </a>
+            <!-- 2. UPDATE DATA -->
+            <a href="pe_update.html" class="pe-tile">
+                <div class="pe-tile-icon" style="background:#FEF3C7;color:#D97706;"><i class="fas fa-hourglass-half"></i></div>
+                <div class="pe-tile-title">UPDATE DATA</div>
+                <div class="pe-tile-sub">डेटा संशोधन / अपडेट</div>
+            </a>
+            <!-- 3. VIEW SUMMARY -->
+            <a href="pe_summary.html" class="pe-tile">
+                <div class="pe-tile-icon" style="background:#DBEAFE;color:#2563EB;"><i class="fas fa-eye"></i></div>
+                <div class="pe-tile-title">VIEW SUMMARY</div>
+                <div class="pe-tile-sub">सारांश देखें</div>
+            </a>
+            <!-- 4. PENDING SUMMARY -->
+            <a href="pe_update.html?filter=pending" class="pe-tile">
+                <div class="pe-tile-icon" style="background:#E0E7FF;color:#4338CA;"><i class="fas fa-clipboard-list"></i></div>
+                <div class="pe-tile-title">PENDING SUMMARY</div>
+                <div class="pe-tile-sub">अपूर्ण परिवार सारांश</div>
+            </a>
+            <!-- 5. SYNC -->
+            <a href="pe_sync.html" class="pe-tile">
+                <div class="pe-tile-icon" style="background:#FFEDD5;color:#EA580C;"><i class="fas fa-cloud-upload-alt"></i></div>
+                <div class="pe-tile-title">SYNC</div>
+                <div class="pe-tile-sub">डेटा सिंक करें (5-6 HH)</div>
+            </a>
+            <!-- 6. MARK AS COMPLETE -->
+            <a href="pe_complete.html" class="pe-tile">
+                <div class="pe-tile-icon" style="background:#FEE2E2;color:#DC2626;"><i class="fas fa-check-circle"></i></div>
+                <div class="pe-tile-title">MARK AS COMPLETE</div>
+                <div class="pe-tile-sub">EB कार्य पूर्ण चिह्नित</div>
+            </a>
+            <!-- 7. HOUSELESS ENUMERATION -->
+            <a href="pe_houseless.html" class="pe-tile">
+                <div class="pe-tile-icon" style="background:#F3E8FF;color:#7C3AED;"><i class="fas fa-pen"></i></div>
+                <div class="pe-tile-title">HOUSELESS ENUMERATION</div>
+                <div class="pe-tile-sub">बेघर परिवार (अंतिम रात्रि)</div>
+            </a>
+            <!-- 8. REVISIONAL ROUND -->
+            <a href="pe_revisional.html" class="pe-tile">
+                <div class="pe-tile-icon" style="background:#CCFBF1;color:#0F766E;"><i class="fas fa-redo-alt"></i></div>
+                <div class="pe-tile-title">REVISIONAL ROUND</div>
+                <div class="pe-tile-sub">पुनरीक्षण चक्र (जन्म/मृत्यु)</div>
+            </a>
+        </div>
+
+        <div class="pe-footer-note">
+            Designed and Developed by Office of the Registrar General and Census Commissioner of India, Ministry of Home Affairs
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        renderPeDrawer();
+        const user = getPeUser();
+        const eb = getCurrentEB();
+        document.getElementById('dash-eb').innerText = eb.eb;
+        document.getElementById('sub-user').innerText = `User: ${user.id.toUpperCase()} (${user.role.toUpperCase()})`;
+
+        const hhs = getPeHouseholds();
+        const syncedC = hhs.filter(h => h.status === 'Synced').length;
+        const pendC = hhs.filter(h => h.status === 'Pending').length;
+        const incC = hhs.filter(h => h.status === 'Incomplete').length;
+        const hlC = getHouselessList().length;
+        document.getElementById('live-counts').innerHTML = `
+            <span>कुल HH: ${hhs.length}</span>
+            <span>Synced: ${syncedC}</span>
+            <span>Pending: ${pendC}</span>
+            <span>Incomplete: ${incC}</span>
+            <span>बेघर: ${hlC}</span>
+        `;
+
+        // Supervisor 20% Module card (Manual 6.6)
+        if (['s001', 'e001'].includes(user.id)) {
+            document.getElementById('pe-grid').insertAdjacentHTML('afterbegin', `
+                <a href="pe_supervisor.html" class="pe-tile" style="grid-column: span 2; flex-direction: row; min-height: 76px; border: 2px solid #7C3AED; background: #FAF5FF; padding: 12px 16px;">
+                    <div class="pe-tile-icon" style="background:#EDE9FE;color:#6D28D9;flex-shrink:0;"><i class="fas fa-user-check"></i></div>
+                    <div style="text-align:left;flex:1;">
+                        <div class="pe-tile-title" style="color:#5B21B6;font-size:13px;">SUPERVISOR MODULE (20% Data Quality Check)</div>
+                        <div class="pe-tile-sub" style="margin-top:2px;">प्रगणक द्वारा सिंक 20% परिवारों की जाँच, हस्ताक्षर व सिंक (Manual 6.6)</div>
+                    </div>
+                </a>
+            `);
+        }
+    </script>
+</body>
+</html>

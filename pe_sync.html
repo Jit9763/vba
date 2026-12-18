@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - Sync Data</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .sig-box { border: 1.5px dashed #94A3B8; border-radius: 8px; background: #F8FAFC; touch-action: none; width: 100%; height: 115px; display: block; cursor: crosshair; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="pe-header">
+            <div class="pe-header-left">
+                <a href="pe_dashboard.html" class="pe-icon-btn">←</a>
+                <span>Sync Data (सर्वर सिंक)</span>
+            </div>
+            <div class="pe-header-right">
+                <button class="pe-pill-btn" onclick="togglePeLang()">EN / हिं</button>
+                <a href="pe_dashboard.html" class="pe-icon-btn"><i class="fas fa-home"></i></a>
+            </div>
+        </div>
+
+        <div class="pe-meta-bar">
+            <span>EB: <b id="sy-eb">0003</b></span>
+            <span>Last Sync: <b id="sy-last">Never</b></span>
+        </div>
+
+        <div style="padding:14px 15px 90px;flex:1;overflow-y:auto;">
+            <div class="pe-rule-box" style="margin-top:0;">
+                <b>Do's (प्रगणक निर्देश):</b> नेटवर्क उपलब्ध होने पर प्रत्येक <b>5–6 परिवारों</b> के बाद डेटा नियमित रूप से Sync करें। केवल <b>Pending (सभी सदस्य COMPLETE व हस्ताक्षरित)</b> परिवार ही सिंक होते हैं।
+            </div>
+
+            <div class="pe-card" style="margin:0 0 12px;">
+                <div style="font-weight:700;color:var(--pe-primary);margin-bottom:8px;">Sync Readiness Summary</div>
+                <div class="pe-ahl-row"><span>Ready to Sync (Pending PE HHs)</span><b id="cnt-pen" style="color:#D97706;">0</b></div>
+                <div class="pe-ahl-row"><span>Incomplete HHs (Complete Q.7-40 first)</span><b id="cnt-inc" style="color:#DC2626;">0</b></div>
+                <div class="pe-ahl-row"><span>Already Synced HHs</span><b id="cnt-syn" style="color:#16A34A;">0</b></div>
+                <div class="pe-ahl-row"><span>Houseless Records Pending Sync</span><b id="cnt-hl">0</b></div>
+            </div>
+
+            <div class="pe-card" style="margin:0 0 12px;">
+                <label class="pe-check-opt" style="font-size:13px;">
+                    <input type="checkbox" id="chk-sync-decl">
+                    <span>मैं घोषणा करता/करती हूँ कि सिंक किए जा रहे सभी परिवारों का डेटा उत्तरदाता के समक्ष सत्यापित कर लिया गया है।</span>
+                </label>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px;">
+                    <span style="font-size:12px;font-weight:700;color:#475569;">Enumerator Signature for Sync:</span>
+                    <button type="button" class="pe-btn-outline pe-btn-sm" onclick="clearSyncSig()">Clear</button>
+                </div>
+                <canvas id="sig-sync" class="sig-box" width="340" height="115"></canvas>
+            </div>
+        </div>
+
+        <div class="pe-bottom-bar">
+            <a href="pe_dashboard.html" class="pe-btn-outline">Back</a>
+            <button type="button" class="pe-btn-primary" onclick="performSync()">SYNC NOW (<span id="btn-cnt">0</span>)</button>
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        applyPeTheme();
+        const user = getPeUser();
+        const eb = getCurrentEB();
+        document.getElementById('sy-eb').innerText = eb.eb;
+
+        const canvas = document.getElementById('sig-sync');
+        const ctx = canvas.getContext('2d');
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+        let drawing = false, signed = false;
+        const pos = (e) => {
+            const r = canvas.getBoundingClientRect();
+            const pt = e.touches ? e.touches[0] : e;
+            return { x: (pt.clientX - r.left) * (canvas.width / r.width), y: (pt.clientY - r.top) * (canvas.height / r.height) };
+        };
+        canvas.addEventListener('mousedown', e => { drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+        canvas.addEventListener('mousemove', e => { if (!drawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); signed = true; });
+        window.addEventListener('mouseup', () => { drawing = false; });
+        canvas.addEventListener('touchstart', e => { e.preventDefault(); drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }, { passive: false });
+        canvas.addEventListener('touchmove', e => { if (!drawing) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); signed = true; }, { passive: false });
+        canvas.addEventListener('touchend', () => { drawing = false; });
+
+        function clearSyncSig() { ctx.clearRect(0, 0, canvas.width, canvas.height); signed = false; }
+
+        function refreshCounts() {
+            const hhs = getPeHouseholds();
+            const hl = getHouselessList();
+            const pen = hhs.filter(h => h.status === 'Pending').length;
+            const inc = hhs.filter(h => h.status === 'Incomplete').length;
+            const syn = hhs.filter(h => h.status === 'Synced').length;
+            const hlPen = hl.filter(x => x.status !== 'Synced').length;
+            document.getElementById('cnt-pen').innerText = pen;
+            document.getElementById('cnt-inc').innerText = inc;
+            document.getElementById('cnt-syn').innerText = syn;
+            document.getElementById('cnt-hl').innerText = hlPen;
+            document.getElementById('btn-cnt').innerText = pen + hlPen;
+            document.getElementById('sy-last').innerText = localStorage.getItem('pe_last_sync_' + user.id) || 'Not synced yet';
+        }
+        refreshCounts();
+
+        function performSync() {
+            const hhs = getPeHouseholds();
+            const hl = getHouselessList();
+            const penCount = hhs.filter(h => h.status === 'Pending').length + hl.filter(x => x.status !== 'Synced').length;
+            if (penCount === 0) {
+                alert("सिंक करने के लिए कोई Pending परिवार उपलब्ध नहीं है। (यदि कोई परिवार Incomplete है तो पहले उसे Summary & Sign से Save करें।)");
+                return;
+            }
+            if (!document.getElementById('chk-sync-decl').checked || !signed) {
+                alert("कृपया घोषणा चेकबॉक्स पर टिक करें व हस्ताक्षर अंकित करें।");
+                return;
+            }
+            hhs.forEach(h => { if (h.status === 'Pending') h.status = 'Synced'; });
+            hl.forEach(x => { x.status = 'Synced'; });
+            savePeHouseholds(hhs);
+            saveHouselessList(hl);
+            localStorage.setItem('pe_last_sync_' + user.id, new Date().toLocaleTimeString());
+            alert(`सफलतापूर्वक ${penCount} प्रविष्टियाँ Central Portal पर Sync हो गईं! अब सुपरवाइजर 20% गुणवत्ता जांच में इन्हें देख सकते हैं।`);
+            refreshCounts();
+            clearSyncSig();
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - Mark EB as Complete</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .sig-box { border: 1.5px dashed #94A3B8; border-radius: 8px; background: #F8FAFC; touch-action: none; width: 100%; height: 115px; display: block; cursor: crosshair; }
+        .chk-badge-ok { color: #16A34A; font-weight: 700; }
+        .chk-badge-warn { color: #DC2626; font-weight: 700; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="pe-header">
+            <div class="pe-header-left">
+                <a href="pe_dashboard.html" class="pe-icon-btn">←</a>
+                <span>Mark As Complete (EB पूर्णता)</span>
+            </div>
+            <div class="pe-header-right">
+                <button class="pe-pill-btn" onclick="togglePeLang()">EN / हिं</button>
+                <a href="pe_dashboard.html" class="pe-icon-btn"><i class="fas fa-home"></i></a>
+            </div>
+        </div>
+
+        <div class="pe-meta-bar">
+            <span>EB No: <b id="mc-eb">0003</b></span>
+            <span>User: <b id="mc-user">e001</b></span>
+        </div>
+
+        <div style="padding:14px 15px 90px;flex:1;overflow-y:auto;">
+            <div id="done-banner" class="pe-rule-box" style="display:none;background:#DCFCE7;border-color:#86EFAC;border-left-color:#16A34A;color:#166534;"></div>
+
+            <div class="pe-rule-box" style="margin-top:0;">
+                <b>नियम (Manual Do's x):</b> किसी भी परिवार को छोड़े बिना सभी आवासीय, गैर-आवासीय, संस्थागत व बेघर परिवारों की प्रविष्टि तथा Revisional Round व डेटा Sync के बाद ही <b>Mark As Complete</b> करें।
+            </div>
+
+            <div class="pe-card" style="margin:0 0 12px;">
+                <div style="font-weight:700;color:var(--pe-primary);margin-bottom:8px;">
+                    <i class="fas fa-clipboard-check"></i> EB Completion Readiness Check
+                </div>
+                <div class="pe-ahl-row"><span>Total PE Households Entered</span><b id="r-tot">0</b></div>
+                <div class="pe-ahl-row"><span>Incomplete Households (Must be 0)</span><span id="r-inc">0</span></div>
+                <div class="pe-ahl-row"><span>Pending Sync Households (Must be 0)</span><span id="r-pen">0</span></div>
+                <div class="pe-ahl-row"><span>Synced Households</span><b id="r-syn" style="color:#16A34A;">0</b></div>
+                <div class="pe-ahl-row"><span>Houseless Records</span><b id="r-hl">0</b></div>
+                <div class="pe-ahl-row"><span>Revisional Round Entries Logged</span><b id="r-rev">0</b></div>
+            </div>
+
+            <div id="warn-incomplete" class="pe-rule-box" style="display:none;background:#FEF2F2;border-color:#FECACA;border-left-color:#DC2626;color:#991B1B;"></div>
+
+            <div class="pe-card" style="margin:0 0 12px;">
+                <div style="font-weight:700;color:#0F172A;margin-bottom:8px;">Enumerator EB Completion Declaration</div>
+                <label class="pe-check-opt" style="font-size:13px;">
+                    <input type="checkbox" id="chk-eb-done">
+                    <span>मैं प्रमाणित करता/करती हूँ कि मेरे आवंटित EB (<b id="eb-lbl-2">0003</b>) के समस्त मकानों, परिवारों, बेघर व्यक्तियों एवं पुनरीक्षण चक्र (Revisional Round) की गणना पूर्ण कर डेटा सिंक कर दिया गया है।</span>
+                </label>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px;">
+                    <span style="font-size:12px;font-weight:700;color:#475569;">Enumerator Final Signature:</span>
+                    <button type="button" class="pe-btn-outline pe-btn-sm" onclick="clearSig()">Clear</button>
+                </div>
+                <canvas id="sig-complete" class="sig-box" width="340" height="115"></canvas>
+            </div>
+        </div>
+
+        <div class="pe-bottom-bar">
+            <a href="pe_dashboard.html" class="pe-btn-outline">Back</a>
+            <button type="button" class="pe-btn-primary" id="btn-save-comp" onclick="markComplete()">Save &amp; Complete EB</button>
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        applyPeTheme();
+        const user = getPeUser();
+        const eb = getCurrentEB();
+        document.getElementById('mc-eb').innerText = eb.eb;
+        document.getElementById('eb-lbl-2').innerText = eb.eb;
+        document.getElementById('mc-user').innerText = user.id;
+
+        const hhs = getPeHouseholds();
+        const hl = getHouselessList();
+        const rev = JSON.parse(localStorage.getItem('pe_revisional_' + user.id) || '[]');
+        const inc = hhs.filter(h => h.status === 'Incomplete').length;
+        const pen = hhs.filter(h => h.status === 'Pending').length;
+        const syn = hhs.filter(h => h.status === 'Synced').length;
+
+        document.getElementById('r-tot').innerText = hhs.length;
+        document.getElementById('r-inc').innerHTML = `<b class="${inc===0?'chk-badge-ok':'chk-badge-warn'}">${inc}</b>`;
+        document.getElementById('r-pen').innerHTML = `<b class="${pen===0?'chk-badge-ok':'chk-badge-warn'}">${pen}</b>`;
+        document.getElementById('r-syn').innerText = syn;
+        document.getElementById('r-hl').innerText = hl.length;
+        document.getElementById('r-rev').innerText = rev.length;
+
+        if (inc > 0 || pen > 0) {
+            const w = document.getElementById('warn-incomplete');
+            w.style.display = 'block';
+            w.innerHTML = `<b>चेतावनी:</b> अभी <b>${inc}</b> Incomplete व <b>${pen}</b> Pending Sync परिवार शेष हैं। वास्तविक फील्ड में पहले <a href="pe_update.html?filter=pending" style="color:#991B1B;font-weight:700;">Pending Summary</a> व <a href="pe_sync.html" style="color:#991B1B;font-weight:700;">SYNC</a> पूरा करें।`;
+        }
+
+        const doneKey = `pe_eb_completed_${user.id}_${eb.eb}`;
+        const prevDone = localStorage.getItem(doneKey);
+        if (prevDone) {
+            const db = document.getElementById('done-banner');
+            db.style.display = 'block';
+            db.innerHTML = `<i class="fas fa-check-circle"></i> यह EB (${eb.eb}) दिनांक <b>${new Date(prevDone).toLocaleString()}</b> को Complete चिह्नित किया जा चुका है।`;
+        }
+
+        const canvas = document.getElementById('sig-complete');
+        const ctx = canvas.getContext('2d');
+        ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+        let drawing = false, signed = false;
+        const pos = e => {
+            const r = canvas.getBoundingClientRect();
+            const pt = e.touches ? e.touches[0] : e;
+            return { x: (pt.clientX - r.left) * (canvas.width / r.width), y: (pt.clientY - r.top) * (canvas.height / r.height) };
+        };
+        canvas.addEventListener('mousedown', e => { drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+        canvas.addEventListener('mousemove', e => { if (!drawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); signed = true; });
+        window.addEventListener('mouseup', () => { drawing = false; });
+        canvas.addEventListener('touchstart', e => { e.preventDefault(); drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }, { passive: false });
+        canvas.addEventListener('touchmove', e => { if (!drawing) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); signed = true; }, { passive: false });
+        canvas.addEventListener('touchend', () => { drawing = false; });
+        function clearSig() { ctx.clearRect(0, 0, canvas.width, canvas.height); signed = false; }
+
+        function markComplete() {
+            if (inc > 0 || pen > 0) {
+                if (!confirm(`अभी ${inc} अपूर्ण व ${pen} असिंक्ड परिवार शेष हैं! फिर भी प्रशिक्षण डेमो हेतु EB को Complete चिह्नित करें?`)) return;
+            }
+            if (!document.getElementById('chk-eb-done').checked || !signed) {
+                alert("कृपया प्रमाणन चेकबॉक्स पर टिक करें व अंतिम हस्ताक्षर अंकित करें।");
+                return;
+            }
+            localStorage.setItem(doneKey, new Date().toISOString());
+            alert(`बधाई हो! EB (${eb.eb}) को सफलतापूर्वक Mark As Complete कर दिया गया है।`);
+            window.location.href = 'pe_dashboard.html';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - General Information (Q.1 - Q.6)</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="pe-header">
+            <div class="pe-header-left">
+                <a href="pe_members_list.html" class="pe-icon-btn">←</a>
+                <span>General Information (Q.1–Q.6)</span>
+            </div>
+            <div class="pe-header-right">
+                <a href="pe_dashboard.html" class="pe-icon-btn"><i class="fas fa-home"></i></a>
+            </div>
+        </div>
+
+        <div class="pe-confidential">Confidential when filled / भरने के पश्चात गोपनीय</div>
+
+        <div style="padding:12px 16px;flex:1;overflow-y:auto;padding-bottom:80px;">
+            <div class="pe-inline-row" style="justify-content:space-between;margin-bottom:14px;">
+                <span style="font-size:13px;font-weight:700;">SL.No of Member</span>
+                <select id="sl-select" class="pe-select" style="width:120px;" onchange="loadMember(parseInt(this.value))"></select>
+            </div>
+
+            <!-- Q.1 Name of the Person -->
+            <div class="pe-field-group">
+                <span class="pe-field-label">1. Name of the Person (व्यक्ति का पूरा नाम)</span>
+                <div class="pe-floating-wrap">
+                    <label>Enter Name (बिना श्री/श्रीमती/डॉ. के)</label>
+                    <input type="text" id="q1-name" class="pe-input" placeholder="पूरा नाम दर्ज करें">
+                </div>
+            </div>
+
+            <!-- Q.2 Relationship to Head -->
+            <div class="pe-field-group">
+                <span class="pe-field-label">2. Relationship to Head (मुखिया से संबंध — Code 01–32)</span>
+                <div class="pe-floating-wrap">
+                    <label>Select Relationship</label>
+                    <select id="q2-rel" class="pe-select"></select>
+                </div>
+            </div>
+
+            <!-- Q.3 Sex -->
+            <div class="pe-field-group">
+                <span class="pe-field-label">3. Sex (लिंग)</span>
+                <div class="pe-radio-grid">
+                    <label class="pe-radio-opt"><input type="radio" name="q3" value="1"> <span>1 - Male (पुरुष)</span></label>
+                    <label class="pe-radio-opt"><input type="radio" name="q3" value="2"> <span>2 - Female (स्त्री)</span></label>
+                    <label class="pe-radio-opt"><input type="radio" name="q3" value="3"> <span>3 - TGP (ट्रांसजेंडर)</span></label>
+                </div>
+            </div>
+
+            <!-- Q.4(a) Date of Birth & 4(b) Age -->
+            <div class="pe-field-group">
+                <span class="pe-field-label">4(a). Date of Birth (जन्म तिथि — DD / MM / YYYY)</span>
+                <div class="pe-inline-row" style="margin-bottom:12px;">
+                    <input type="text" id="dob-dd" class="pe-input" maxlength="2" placeholder="DD" style="width:70px;text-align:center;" oninput="calcAgeFromDOB()">
+                    <input type="text" id="dob-mm" class="pe-input" maxlength="2" placeholder="MM" style="width:70px;text-align:center;" oninput="calcAgeFromDOB()">
+                    <input type="text" id="dob-yyyy" class="pe-input" maxlength="4" placeholder="YYYY" style="flex:1;text-align:center;" oninput="calcAgeFromDOB()">
+                </div>
+
+                <span class="pe-field-label">4(b). Age (in completed Years as on Census 2027)</span>
+                <div class="pe-floating-wrap">
+                    <label>Enter Age</label>
+                    <input type="number" id="q4b-age" class="pe-input" min="0" max="125" placeholder="पूर्ण वर्षों में आयु" oninput="syncYearFromAge()">
+                </div>
+            </div>
+
+            <!-- Q.5 Current Marital Status -->
+            <div class="pe-field-group">
+                <span class="pe-field-label">5. Current Marital Status (वर्तमान वैवाहिक स्थिति)</span>
+                <div class="pe-floating-wrap">
+                    <label>Select Status</label>
+                    <select id="q5-marital" class="pe-select" onchange="toggleMarriageAge()"></select>
+                </div>
+            </div>
+
+            <!-- Q.6 Age at Marriage -->
+            <div class="pe-field-group">
+                <span class="pe-field-label">6. Age at Marriage (विवाह के समय आयु — पूर्ण वर्षों में)</span>
+                <div class="pe-floating-wrap">
+                    <label>Not applicable for Never Married</label>
+                    <input type="number" id="q6-mage" class="pe-input" min="1" max="100" placeholder="विवाह आयु">
+                </div>
+            </div>
+
+            <div class="pe-rule-box">
+                <b>नियम (Manual 6.5.2–6.5.3):</b> क्रम सं. 1 पर हमेशा <b>मुखिया (Head - Code 01)</b> का विवरण भरें। पहले परिवार के सभी सदस्यों के Q.1 से Q.6 सेव करें, फिर सभी सदस्यों की सूची से एक-एक करके Q.7 से Q.40 भरें।
+            </div>
+
+            <button type="button" class="pe-btn-primary" style="width:100%;padding:13px;" onclick="saveMemberQ1to6()">
+                Save Member (Q.1–Q.6 सेव करें)
+            </button>
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        applyPeTheme();
+        let hh = getPeDraft();
+        if (!hh) { window.location.href = 'pe_household.html'; }
+        if (!hh.members) hh.members = [];
+
+        const totalMembers = Math.max(hh.presentMembers || 1, hh.members.length, 1);
+        const slSel = document.getElementById('sl-select');
+        for (let i = 1; i <= totalMembers; i++) {
+            const o = document.createElement('option'); o.value = i; o.innerText = 'Member ' + i; slSel.appendChild(o);
+        }
+
+        const relSel = document.getElementById('q2-rel');
+        PE_CODES.relationships.forEach(r => {
+            const o = document.createElement('option'); o.value = r.code; o.innerText = `${r.code} - ${r.en} (${r.hi})`; relSel.appendChild(o);
+        });
+
+        const mSel = document.getElementById('q5-marital');
+        PE_CODES.maritalStatus.forEach(m => {
+            const o = document.createElement('option'); o.value = m.code; o.innerText = `${m.code} - ${m.en} (${m.hi})`; mSel.appendChild(o);
+        });
+
+        const urlSl = parseInt(new URLSearchParams(window.location.search).get('sl')) || 1;
+        let currentSl = Math.min(urlSl, totalMembers);
+
+        function loadMember(sl) {
+            currentSl = sl;
+            slSel.value = sl;
+            const m = hh.members.find(x => x.slNo === sl) || {};
+            document.getElementById('q1-name').value = m.q1 || (sl === 1 && hh.headName !== 'New Head' ? hh.headName : '');
+            document.getElementById('q2-rel').value = m.q2 || (sl === 1 ? '01' : '02');
+            document.querySelectorAll('input[name="q3"]').forEach(r => r.checked = (r.value === (m.q3 || '1')));
+            const parts = (m.dob || '').split('-');
+            document.getElementById('dob-dd').value = parts[0] || '';
+            document.getElementById('dob-mm').value = parts[1] || '';
+            document.getElementById('dob-yyyy').value = parts[2] || '';
+            document.getElementById('q4b-age').value = m.q4b || '';
+            document.getElementById('q5-marital').value = m.q5 || (sl === 1 ? '2' : '1');
+            document.getElementById('q6-mage').value = m.q6 || '';
+            toggleMarriageAge();
+        }
+
+        function calcAgeFromDOB() {
+            const y = parseInt(document.getElementById('dob-yyyy').value);
+            if (!isNaN(y) && y >= 1900 && y <= 2027) {
+                const mm = parseInt(document.getElementById('dob-mm').value) || 1;
+                let age = 2027 - y - (mm > 3 ? 1 : 0);
+                if (age < 0) age = 0;
+                document.getElementById('q4b-age').value = age;
+            }
+        }
+
+        function syncYearFromAge() {
+            const age = parseInt(document.getElementById('q4b-age').value);
+            const curY = document.getElementById('dob-yyyy').value;
+            if (!isNaN(age) && age >= 0 && age <= 125 && (!curY || curY.length < 4)) {
+                // Only hint placeholder year if DOB blank
+                document.getElementById('dob-yyyy').placeholder = String(2027 - age);
+            }
+        }
+
+        function toggleMarriageAge() {
+            const ms = document.getElementById('q5-marital').value;
+            const inp = document.getElementById('q6-mage');
+            inp.disabled = (ms === '1');
+            if (ms === '1') inp.value = '';
+        }
+
+        function saveMemberQ1to6() {
+            const name = document.getElementById('q1-name').value.trim();
+            const rel = document.getElementById('q2-rel').value;
+            const sexEl = document.querySelector('input[name="q3"]:checked');
+            const ageStr = document.getElementById('q4b-age').value.trim();
+            const ms = document.getElementById('q5-marital').value;
+            const mageStr = document.getElementById('q6-mage').value.trim();
+
+            if (!name) { alert("कृपया Q.1 व्यक्ति का नाम दर्ज करें।"); return; }
+            if (/^(mr|mrs|shri|smt|dr)\b/i.test(name)) {
+                alert("नियम 6.5.3: नाम के आगे श्री / श्रीमती / Mr. / Mrs. नहीं लगाना है!");
+                return;
+            }
+            if (!sexEl) { alert("कृपया Q.3 लिंग चुनें।"); return; }
+            const age = parseInt(ageStr);
+            if (isNaN(age) || age < 0) { alert("कृपया Q.4(b) पूर्ण वर्षों में आयु दर्ज करें।"); return; }
+            if (ms !== '1') {
+                const mage = parseInt(mageStr);
+                if (isNaN(mage) || mage <= 0) { alert("कृपया Q.6 विवाह के समय आयु दर्ज करें।"); return; }
+                if (mage > age) { alert("त्रुटि: विवाह के समय आयु (Q.6), वर्तमान आयु (Q.4b) से अधिक नहीं हो सकती!"); return; }
+            }
+
+            const dd = document.getElementById('dob-dd').value.trim();
+            const mm = document.getElementById('dob-mm').value.trim();
+            const yyyy = document.getElementById('dob-yyyy').value.trim() || String(2027 - age);
+            const dob = (dd && mm) ? `${dd.padStart(2,'0')}-${mm.padStart(2,'0')}-${yyyy}` : `01-01-${yyyy}`;
+
+            const idx = hh.members.findIndex(x => x.slNo === currentSl);
+            const existingDetails = idx !== -1 ? (hh.members[idx].details || {}) : {};
+            const existingStatus = idx !== -1 ? hh.members[idx].status : 'INCOMPLETE';
+
+            const rec = {
+                slNo: currentSl, q1: name, q2: rel, q3: sexEl.value,
+                dob: dob, q4b: String(age), q5: ms, q6: (ms === '1' ? '' : mageStr),
+                status: existingStatus, details: existingDetails
+            };
+            if (idx !== -1) hh.members[idx] = rec; else hh.members.push(rec);
+            hh.members.sort((a, b) => a.slNo - b.slNo);
+            if (currentSl === 1) hh.headName = name;
+            hh.presentMembers = Math.max(hh.presentMembers || 0, hh.members.length);
+
+            saveHouseholdIntoStore(hh);
+
+            if (hh.members.length < totalMembers && currentSl < totalMembers) {
+                loadMember(currentSl + 1);
+                window.scrollTo(0, 0);
+            } else {
+                window.location.href = 'pe_members_list.html';
+            }
+        }
+
+        loadMember(currentSl);
+    </script>
+</body>
+</html>

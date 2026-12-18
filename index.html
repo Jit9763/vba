@@ -3,40 +3,71 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HLO Portal - Splash</title>
-    <link rel="stylesheet" href="style.css">
+    <title>Census 2027 - PE &amp; HLO Training Portal</title>
+    <link rel="stylesheet" href="pe_style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
-        .splash-container {
+        .splash-wrap {
             display: flex;
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            height: 100vh;
-            background: white;
+            min-height: 100vh;
+            padding: 24px 20px;
             text-align: center;
+            background: linear-gradient(180deg, #FFFFFF 0%, #EEF3FB 100%);
         }
-        .splash-logo { width: 150px; animation: pulse 2s infinite; }
+        .splash-logo {
+            width: 130px;
+            animation: pulse 2.2s infinite;
+        }
         @keyframes pulse {
-            0% { transform: scale(1); opacity: 0.8; }
-            50% { transform: scale(1.1); opacity: 1; }
-            100% { transform: scale(1); opacity: 0.8; }
+            0% { transform: scale(1); }
+            50% { transform: scale(1.06); }
+            100% { transform: scale(1); }
+        }
+        .phase-pill {
+            background: #DBEAFE;
+            color: #1E3A8A;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-top: 14px;
+            border: 1px solid #93C5FD;
         }
     </style>
 </head>
 <body>
     <div class="app-container">
-        <div class="splash-container" onclick="window.location.href='login.html'">
-            <img src="census_logo.webp" alt="Logo" class="splash-logo">
-            <h1 style="color: var(--primary-orange); margin-top: 20px;">HLO</h1>
-            <p style="color: var(--text-gray);">जनगणना 2027</p>
-            <p style="font-size: 10px; color: #ccc; margin-top: 20px;">(Click to skip)</p>
+        <div class="splash-wrap">
+            <img src="census_logo.webp" alt="Census of India 2027" class="splash-logo">
+            <div class="phase-pill">PHASE-2 UPDATED • जनगणना 2027</div>
+            <h1 style="color: var(--pe-primary); margin: 14px 0 4px; font-size: 26px;">Population Enumeration (PE)</h1>
+            <p style="color: #475569; margin: 0 0 24px; font-size: 14px;">जनसंख्या प्रगणना मोबाइल ऐप ट्रेनिंग सिमुलेटर (Q.1 – Q.40)</p>
+
+            <a href="pe_login.html" class="pe-btn-primary" style="width: 100%; max-width: 310px; padding: 14px; font-size: 15px; margin-bottom: 12px;">
+                <i class="fas fa-users"></i> PE App (Phase-2) खोलें
+            </a>
+
+            <a href="login.html" class="pe-btn-outline" style="width: 100%; max-width: 310px; padding: 11px; font-size: 13px; border-color: #f2994a; color: #c2410c;">
+                <i class="fas fa-home"></i> HLO App (Phase-1 पुराना) देखें
+            </a>
+
+            <p id="timer-txt" style="font-size: 11px; color: #64748B; margin-top: 18px;">3 सेकंड में PE App स्वतः खुल जाएगा... (<a href="javascript:cancelAuto()" style="color:#355C9A;">रुकें</a>)</p>
+
+            <div class="pe-footer-note" style="padding-bottom: 0; margin-top: 24px;">
+                Office of the Registrar General &amp; Census Commissioner, India<br>
+                Ministry of Home Affairs | Training Module — Bhinai (Ajmer)
+            </div>
         </div>
     </div>
     <script>
-        setTimeout(() => {
-            window.location.href = 'login.html';
-        }, 3000);
+        const tId = setTimeout(() => { window.location.href = 'pe_login.html'; }, 3000);
+        function cancelAuto() {
+            clearTimeout(tId);
+            document.getElementById('timer-txt').innerText = 'कृपया ऊपर से Phase चुनें।';
+        }
     </script>
 </body>
 </html>

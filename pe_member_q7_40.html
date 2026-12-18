@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - Member Details (Q.7–Q.40)</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .dis-box-grid { display: grid; grid-template-columns: 1fr; gap: 4px; border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px; background: #F8FAFC; margin-top: 6px; }
+        .na-banner { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; border-radius: 8px; padding: 10px 12px; font-size: 12.5px; margin: 10px 0; }
+        .jump-item { padding: 10px 12px; border: 1px solid #E2E8F0; border-radius: 8px; margin-bottom: 8px; cursor: pointer; background: #F8FAFC; font-size: 13px; }
+        .jump-item.active { border-color: var(--pe-primary); background: #EFF6FF; font-weight: 700; color: var(--pe-primary); }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="pe-header">
+            <div class="pe-header-left">
+                <button class="pe-icon-btn" onclick="prevScreen()">←</button>
+                <span>Member details (Q.7–40)</span>
+            </div>
+            <div class="pe-header-right">
+                <button class="pe-pill-btn" onclick="togglePeLang()">EN / हिं</button>
+                <a href="pe_dashboard.html" class="pe-icon-btn"><i class="fas fa-home"></i></a>
+            </div>
+        </div>
+
+        <div class="pe-meta-bar">
+            <span>CH Number: <b id="hdr-ch">9001</b></span>
+            <span>Name: <b id="hdr-mem">1 - Member</b></span>
+        </div>
+
+        <div style="text-align:center;">
+            <div class="pe-section-pill" id="sec-pill">Screen 1</div>
+        </div>
+
+        <div id="screen-body" style="padding:4px 16px 90px;flex:1;overflow-y:auto;"></div>
+
+        <div class="pe-bottom-bar">
+            <button type="button" class="pe-btn-outline" onclick="prevScreen()">Previous</button>
+            <button type="button" class="pe-btn-primary" style="background:#475569;" onclick="openJumpModal()">Jump To</button>
+            <button type="button" class="pe-btn-primary" id="btn-next" onclick="nextScreen()">Next</button>
+        </div>
+    </div>
+
+    <!-- Jump To Modal (All 9 Screens / Q7-Q40) -->
+    <div id="jump-modal" class="pe-modal">
+        <div class="pe-modal-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <h3 style="margin:0;color:var(--pe-primary);font-size:15px;">Jump To Question / Screen</h3>
+                <button onclick="document.getElementById('jump-modal').style.display='none'" style="border:none;background:none;font-size:18px;cursor:pointer;">✕</button>
+            </div>
+            <div id="jump-list"></div>
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        applyPeTheme();
+        let hh = getPeDraft();
+        if (!hh || !hh.members || hh.members.length === 0) { window.location.href = 'pe_members_list.html'; }
+        const slParam = parseInt(new URLSearchParams(window.location.search).get('sl')) || hh.members[0].slNo;
+        let member = hh.members.find(m => m.slNo === slParam) || hh.members[0];
+        if (!member.details) member.details = {};
+        const d = member.details;
+        const mAge = parseInt(member.q4b) || 0;
+        const mSex = member.q3; // 1=Male, 2=Female, 3=TGP
+        const mMarital = member.q5; // 1=Never, 2=Married, 3=Widow, 4=Sep, 5=Div
+
+        document.getElementById('hdr-ch').innerText = hh.chNo;
+        document.getElementById('hdr-mem').innerText = `${member.slNo} - ${member.q1}`;
+
+        const screens = [
+            { id: 1, title: "Spouse, Nationality & Religion (Q.7–Q.9)", hi: "जीवनसाथी, राष्ट्रीयता व धर्म" },
+            { id: 2, title: "SC / ST / Caste Particulars (Q.10)", hi: "अनुसूचित जाति / जनजाति / जाति" },
+            { id: 3, title: "Father & Mother Particulars (Q.11–Q.12)", hi: "पिता एवं माता का विवरण" },
+            { id: 4, title: "Disability & Languages (Q.13–Q.14)", hi: "दिव्यांगता, मातृभाषा व अन्य भाषाएँ" },
+            { id: 5, title: "Literacy & Education (Q.15–Q.17)", hi: "साक्षरता, डिजिटल साक्षरता व शिक्षा" },
+            { id: 6, title: "Economic & Non-Economic Work (Q.18–Q.25)", hi: "कार्य, व्यवसाय व यात्रा विवरण" },
+            { id: 7, title: "Migration & Permanent Address (Q.26–Q.30)", hi: "जन्मस्थान, प्रवासन व स्थायी पता" },
+            { id: 8, title: "Fertility Particulars (Q.31–Q.33)", hi: "प्रजनन विवरण (केवल विवाहित आदि महिलाओं हेतु)" },
+            { id: 9, title: "Vaccination, Bank & Identity Cards (Q.34–Q.40)", hi: "टीकाकरण, बैंक खाते व पहचान पत्र" }
+        ];
+        let curScreen = 1;
+
+        function stateOpts(selVal) {
+            return `<option value="">-- Select State/UT --</option>` + PE_CODES.states.map(s => `<option value="${s.code}" ${String(selVal)===s.code?'selected':''}>${s.name} (${s.code})</option>`).join('');
+        }
+        function distOpts(stCode, selVal) {
+            const list = PE_CODES.districtsByState[String(stCode)] || [];
+            let html = `<option value="">-- Select District --</option>` + list.map(dt => `<option value="${dt.code}" ${String(selVal)===dt.code?'selected':''}>${dt.name} (${dt.code})</option>`).join('');
+            if (list.length === 0) html += `<option value="99" ${String(selVal)==='99'?'selected':''}>Other / Enter Below</option>`;
+            return html;
+        }
+        function countryOpts(selVal, includeIndia = true) {
+            return PE_CODES.countries.filter(c => includeIndia || c.code !== '00')
+                .map(c => `<option value="${c.code}" ${String(selVal)===c.code?'selected':''}>${c.name} (${c.code})</option>`).join('');
+        }
+
+        function renderScreen() {
+            const sc = screens[curScreen - 1];
+            document.getElementById('sec-pill').innerText = `${sc.title}`;
+            document.getElementById('btn-next').innerText = (curScreen === screens.length) ? 'Submit (सदस्य पूर्ण करें) ✓' : 'Next';
+            const body = document.getElementById('screen-body');
+            let html = '';
+
+            if (curScreen === 1) {
+                const spouseDisabled = (mMarital === '1' || mMarital === '5');
+                const otherMembers = hh.members.filter(x => x.slNo !== member.slNo && x.q5 !== '1' && x.q5 !== '5');
+                html += `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">7. Spouse Name (जीवनसाथी का नाम)</span>
+                        ${spouseDisabled ? `<div class="na-banner">अविवाहित / तलाकशुदा हेतु Q.7 लागू नहीं (Disabled) है।</div>` : `
+                        <div class="pe-floating-wrap">
+                            <label>Select from HH or Enter Spouse Name</label>
+                            <input type="text" id="f-q7" list="spouse-dl" class="pe-input" value="${d.q7 || ''}" placeholder="परिवार से चुनें या नाम लिखें">
+                            <datalist id="spouse-dl">${otherMembers.map(m => `<option value="${m.q1}">`).join('')}</datalist>
+                        </div>`}
+                    </div>
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">8. Nationality as declared (घोषित राष्ट्रीयता)</span>
+                        <div class="pe-floating-wrap">
+                            <label>Select Country</label>
+                            <select id="f-q8" class="pe-select" onchange="d.q8=this.value;document.getElementById('q8-other-wrap').style.display=(this.value==='99'?'block':'none')">
+                                ${countryOpts(d.q8 || '00', true)}
+                            </select>
+                        </div>
+                        <div id="q8-other-wrap" style="display:${d.q8==='99'?'block':'none'};margin-top:8px;">
+                            <input type="text" id="f-q8-other" class="pe-input" value="${d.q8_other || ''}" placeholder="अन्य देश का नाम लिखें (Code 99)">
+                        </div>
+                    </div>
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">9. Religion (धर्म)</span>
+                        <div class="pe-radio-grid">
+                            ${PE_CODES.religions.map(r => `<label class="pe-radio-opt"><input type="radio" name="f-q9" value="${r.code}" ${(d.q9||'1')===r.code?'checked':''} onchange="d.q9=this.value;document.getElementById('q9-oth').style.display=(this.value==='9'?'block':'none')"> <span>${r.en} (${r.hi})</span></label>`).join('')}
+                        </div>
+                        <input type="text" id="q9-oth" class="pe-input" style="display:${d.q9==='9'?'block':'none'};margin-top:6px;" value="${d.q9_other||''}" placeholder="अन्य धर्म का नाम लिखें (e.g. Parsi/Jew)">
+                    </div>
+                    <div class="pe-rule-box"><b>नियम (6.5.29–39):</b> जीवनसाथी वर्तमान विवाहित/विधवा/विधुर/पृथक के लिए भरें (अविवाहित/तलाकशुदा के लिए बंद)। किसी भी व्यक्ति के धर्म पर बहस न करें — जो उत्तरदाता कहे वही दर्ज करें।</div>
+                `;
+            } else if (curScreen === 2) {
+                const rel = d.q9 || '1';
+                const scAllowed = ['1', '4', '5'].includes(rel); // Hindu, Sikh, Buddhist ONLY!
+                const q10a = scAllowed ? (d.q10a || 'No') : 'No';
+                const q10b = (q10a === 'Yes') ? 'No' : (d.q10b || 'No');
+                html += `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">10(a). Is this person Scheduled Caste (SC)?</span>
+                        ${!scAllowed ? `<div class="na-banner">नियम: अनुसूचित जाति (SC) केवल <b>हिन्दू, सिख या बौद्ध</b> धर्म में हो सकती है। वर्तमान धर्म के लिए Q.10(a) स्वतः Disabled है।</div>` : `
+                        <div class="pe-radio-grid">
+                            <label class="pe-radio-opt"><input type="radio" name="f-q10a" value="Yes" ${q10a==='Yes'?'checked':''} onchange="d.q10a='Yes';d.q10b='No';renderScreen()"> <span>Yes (हाँ)</span></label>
+                            <label class="pe-radio-opt"><input type="radio" name="f-q10a" value="No" ${q10a==='No'?'checked':''} onchange="d.q10a='No';renderScreen()"> <span>No (नहीं)</span></label>
+                        </div>
+                        ${q10a==='Yes' ? `<div class="pe-floating-wrap"><label>Select Notified SC Name</label><select id="f-q10a-name" class="pe-select">${PE_CODES.rajasthanSCs.map(c=>`<option value="${c}" ${d.q10a_name===c?'selected':''}>${c}</option>`).join('')}</select></div>` : ''}`}
+                    </div>
+                    ${q10a !== 'Yes' ? `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">10(b). Is this person Scheduled Tribe (ST)? (किसी भी धर्म में)</span>
+                        <div class="pe-radio-grid">
+                            <label class="pe-radio-opt"><input type="radio" name="f-q10b" value="Yes" ${q10b==='Yes'?'checked':''} onchange="d.q10b='Yes';renderScreen()"> <span>Yes (हाँ)</span></label>
+                            <label class="pe-radio-opt"><input type="radio" name="f-q10b" value="No" ${q10b==='No'?'checked':''} onchange="d.q10b='No';renderScreen()"> <span>No (नहीं)</span></label>
+                        </div>
+                        ${q10b==='Yes' ? `<div class="pe-floating-wrap"><label>Select Notified ST Name</label><select id="f-q10b-name" class="pe-select">${PE_CODES.rajasthanSTs.map(c=>`<option value="${c}" ${d.q10b_name===c?'selected':''}>${c}</option>`).join('')}</select></div>` : ''}
+                    </div>` : ''}
+                    ${q10a !== 'Yes' && q10b !== 'Yes' ? `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">10(c). If not SC/ST in this State/UT (यदि SC/ST नहीं हैं)</span>
+                        <div class="pe-radio-grid" style="flex-direction:column;gap:6px;">
+                            <label class="pe-radio-opt"><input type="radio" name="f-q10c" value="name" ${(d.q10c_type||'name')==='name'?'checked':''} onchange="d.q10c_type='name';renderScreen()"> <span>Name of Caste (जाति का नाम लिखें)</span></label>
+                            ${(d.q10c_type||'name')==='name' ? `<input type="text" id="f-q10c-name" class="pe-input" value="${d.q10c_name||''}" placeholder="जाति का नाम (संक्षिप्त शब्द नहीं)">` : ''}
+                            <label class="pe-radio-opt"><input type="radio" name="f-q10c" value="nodeclare" ${d.q10c_type==='nodeclare'?'checked':''} onchange="d.q10c_type='nodeclare';renderScreen()"> <span>Does not want to declare Caste</span></label>
+                            <label class="pe-radio-opt"><input type="radio" name="f-q10c" value="nocaste" ${d.q10c_type==='nocaste'?'checked':''} onchange="d.q10c_type='nocaste';renderScreen()"> <span>No Caste</span></label>
+                        </div>
+                    </div>` : ''}
+                    <div class="pe-rule-box"><b>नियम (Manual p.64–66):</b> यदि उत्तरदाता अपनी जाति नहीं बताना चाहे तो बहस न करें — "Does not want to declare Caste" या "No Caste" चुनें। जनगणना 2027 में पहली बार सभी वर्गों की जाति/सामाजिक विवरण का प्रावधान है।</div>
+                `;
+            } else if (curScreen === 3) {
+                const males = hh.members.filter(x => x.slNo !== member.slNo && x.q3 === '1');
+                const females = hh.members.filter(x => x.slNo !== member.slNo && x.q3 === '2');
+                html += `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">11. Father's Particulars (पिता का विवरण)</span>
+                        <label class="pe-check-opt"><input type="checkbox" id="f-in-hh" ${d.f_in_hh?'checked':''} onchange="toggleParentHH('f', this.checked)"> <span>If Father is a member of this Household (परिवार के सदस्य हैं)</span></label>
+                        <div id="f-hh-sel-wrap" style="display:${d.f_in_hh?'block':'none'};margin-bottom:8px;">
+                            <select id="f-hh-sel" class="pe-select" onchange="pickParent('f', this.value)"><option value="">-- पिता को चुनें --</option>${males.map(m=>`<option value="${m.slNo}" ${d.f_sl==m.slNo?'selected':''}>${m.slNo} - ${m.q1}</option>`).join('')}</select>
+                        </div>
+                        <input type="text" id="f-name" class="pe-input" value="${d.f_name||''}" placeholder="11(a). पिता का नाम" style="margin-bottom:8px;">
+                        <input type="text" id="f-dob" class="pe-input" value="${d.f_dob||''}" placeholder="11(b). DOB (DD-MM-YYYY)" style="margin-bottom:8px;">
+                        <div class="pe-radio-grid">
+                            <label class="pe-radio-opt"><input type="radio" name="f-pob" value="India" ${(d.f_pob||'India')==='India'?'checked':''} onchange="d.f_pob='India';renderScreen()"> <span>Within India</span></label>
+                            <label class="pe-radio-opt"><input type="radio" name="f-pob" value="Outside" ${d.f_pob==='Outside'?'checked':''} onchange="d.f_pob='Outside';renderScreen()"> <span>Outside India</span></label>
+                        </div>
+                        ${(d.f_pob||'India')==='India' ? `
+                        <select id="f-st" class="pe-select" style="margin-bottom:6px;" onchange="d.f_st=this.value;document.getElementById('f-dt').innerHTML=distOpts(this.value,'')">${stateOpts(d.f_st||'9')}</select>
+                        <select id="f-dt" class="pe-select" style="margin-bottom:6px;">${distOpts(d.f_st||'9', d.f_dt||'19')}</select>
+                        <input type="text" id="f-vil" class="pe-input" value="${d.f_vil||''}" placeholder="Village/Town (With Locality)">
+                        ` : `<select id="f-cnt" class="pe-select">${countryOpts(d.f_cnt||'61', false)}</select>`}
+                        <select id="f-rel" class="pe-select" style="margin-top:6px;">${PE_CODES.religions.map(r=>`<option value="${r.code}" ${(d.f_rel||'1')===r.code?'selected':''}>Religion: ${r.en}</option>`).join('')}</select>
+                    </div>
+                    <hr style="border:none;border-top:1px solid #CBD5E1;margin:16px 0;">
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">12. Mother's Particulars (माता का विवरण)</span>
+                        <label class="pe-check-opt"><input type="checkbox" id="m-in-hh" ${d.m_in_hh?'checked':''} onchange="toggleParentHH('m', this.checked)"> <span>If Mother is a member of this Household (परिवार की सदस्य हैं)</span></label>
+                        <div id="m-hh-sel-wrap" style="display:${d.m_in_hh?'block':'none'};margin-bottom:8px;">
+                            <select id="m-hh-sel" class="pe-select" onchange="pickParent('m', this.value)"><option value="">-- माता को चुनें --</option>${females.map(m=>`<option value="${m.slNo}" ${d.m_sl==m.slNo?'selected':''}>${m.slNo} - ${m.q1}</option>`).join('')}</select>
+                        </div>
+                        <input type="text" id="m-name" class="pe-input" value="${d.m_name||''}" placeholder="12(a). माता का नाम" style="margin-bottom:8px;">
+                        <input type="text" id="m-dob" class="pe-input" value="${d.m_dob||''}" placeholder="12(b). DOB (DD-MM-YYYY)" style="margin-bottom:8px;">
+                        <div class="pe-radio-grid">
+                            <label class="pe-radio-opt"><input type="radio" name="m-pob" value="India" ${(d.m_pob||'India')==='India'?'checked':''} onchange="d.m_pob='India';renderScreen()"> <span>Within India</span></label>
+                            <label class="pe-radio-opt"><input type="radio" name="m-pob" value="Outside" ${d.m_pob==='Outside'?'checked':''} onchange="d.m_pob='Outside';renderScreen()"> <span>Outside India</span></label>
+                        </div>
+                        ${(d.m_pob||'India')==='India' ? `
+                        <select id="m-st" class="pe-select" style="margin-bottom:6px;" onchange="d.m_st=this.value;document.getElementById('m-dt').innerHTML=distOpts(this.value,'')">${stateOpts(d.m_st||'9')}</select>
+                        <select id="m-dt" class="pe-select" style="margin-bottom:6px;">${distOpts(d.m_st||'9', d.m_dt||'19')}</select>
+                        <input type="text" id="m-vil" class="pe-input" value="${d.m_vil||''}" placeholder="Village/Town (With Locality)">
+                        ` : `<select id="m-cnt" class="pe-select">${countryOpts(d.m_cnt||'61', false)}</select>`}
+                        <select id="m-rel" class="pe-select" style="margin-top:6px;">${PE_CODES.religions.map(r=>`<option value="${r.code}" ${(d.m_rel||'1')===r.code?'selected':''}>Religion: ${r.en}</option>`).join('')}</select>
+                    </div>
+                `;
+            } else if (curScreen === 4) {
+                const hasDis = d.q13a || 'No';
+                const selDis = d.q13b || [];
+                const mtOpts = PE_CODES.motherTongues.map(mt => `<option value="${mt.code}" ${(d.q14a||'19')===mt.code?'selected':''}>${mt.code} - ${mt.name}</option>`).join('');
+                const othOpts = (chosen) => `<option value="">-- None / Not Applicable --</option>` + PE_CODES.motherTongues.filter(mt => mt.code !== (d.q14a||'19')).map(mt => `<option value="${mt.code}" ${chosen===mt.code?'selected':''}>${mt.code} - ${mt.name}</option>`).join('');
+                html += `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">13(a). Does this person have any disability?</span>
+                        <div class="pe-radio-grid">
+                            <label class="pe-radio-opt"><input type="radio" name="f-q13a" value="Yes" ${hasDis==='Yes'?'checked':''} onchange="d.q13a='Yes';renderScreen()"> <span>Yes (हाँ)</span></label>
+                            <label class="pe-radio-opt"><input type="radio" name="f-q13a" value="No" ${hasDis==='No'?'checked':''} onchange="d.q13a='No';d.q13b=[];renderScreen()"> <span>No (नहीं)</span></label>
+                        </div>
+                        ${hasDis==='Yes' ? `
+                        <span class="pe-field-label">13(b). Select Disabilities (गंभीरता क्रम में अधिकतम 3 चुनें)</span>
+                        <div class="dis-box-grid">
+                            ${PE_CODES.disabilities.map(ds => `<label class="pe-check-opt"><input type="checkbox" class="dis-chk" value="${ds.code}" ${selDis.includes(ds.code)?'checked':''} onchange="onDisChange(this)"> <span>${ds.code}. ${ds.en} (${ds.hi})</span></label>`).join('')}
+                        </div>` : ''}
+                    </div>
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">14(a). Mother Tongue (मातृभाषा)</span>
+                        <select id="f-q14a" class="pe-select" onchange="d.q14a=this.value;renderScreen()">${mtOpts}</select>
+                    </div>
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">14(b &amp; c). Two Languages Known (मातृभाषा छोड़कर 2 अन्य भाषाएँ)</span>
+                        <select id="f-q14b" class="pe-select" style="margin-bottom:8px;">${othOpts(d.q14b)}</select>
+                        <select id="f-q14c" class="pe-select">${othOpts(d.q14c)}</select>
+                    </div>
+                `;
+            } else if (curScreen === 5) {
+                const under7 = (mAge < 7);
+                const lit = under7 ? '2' : (d.q15a || '1');
+                const eduLevel = d.q17a || '10';
+                const eduObj = PE_CODES.educationLevels.find(e => e.code === eduLevel) || { isHigher: false };
+                html += `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">15(a). Literacy status (For 7 years of age &amp; above)</span>
+                        ${under7 ? `<div class="na-banner">आयु ${mAge} वर्ष (&lt; 7 वर्ष) होने से Q.15 लागू नहीं है (स्वतः निरक्षर)।</div>` : `
+                        <div class="pe-radio-grid">
+                            <label class="pe-radio-opt"><input type="radio" name="f-q15a" value="1" ${lit==='1'?'checked':''} onchange="d.q15a='1';renderScreen()"> <span>1 - Literate (साक्षर)</span></label>
+                            <label class="pe-radio-opt"><input type="radio" name="f-q15a" value="2" ${lit==='2'?'checked':''} onchange="d.q15a='2';d.q15b='';d.q17a='';d.q17b='';renderScreen()"> <span>2 - Illiterate (निरक्षर)</span></label>
+                        </div>`}
+                    </div>
+                    ${lit === '1' && !under7 ? `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">15(b). If literate, whether digitally literate? (क्या डिजिटल साक्षर हैं?)</span>
+                        <div class="pe-radio-grid">
+                            <label class="pe-radio-opt"><input type="radio" name="f-q15b" value="Yes" ${(d.q15b||'Yes')==='Yes'?'checked':''}> <span>1 - Yes (हाँ)</span></label>
+                            <label class="pe-radio-opt"><input type="radio" name="f-q15b" value="No" ${d.q15b==='No'?'checked':''}> <span>2 - No (नहीं)</span></label>
+                        </div>
+                    </div>` : ''}
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">16. Status of attendance in educational institution</span>
+                        <select id="f-q16" class="pe-select">
+                            ${PE_CODES.attendanceStatus.map(a => `<option value="${a.code}" ${(d.q16||'8')===a.code?'selected':''}>${a.group}: ${a.code} - ${a.en} (${a.hi})</option>`).join('')}
+                        </select>
+                    </div>
+                    ${lit === '1' && !under7 ? `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">17(a). Highest educational level attained (अधिकतम शैक्षिक स्तर)</span>
+                        <select id="f-q17a" class="pe-select" onchange="d.q17a=this.value;renderScreen()">
+                            ${PE_CODES.educationLevels.map(e => `<option value="${e.code}" ${eduLevel===e.code?'selected':''}>${e.code} - ${e.en} (${e.hi})</option>`).join('')}
+                        </select>
+                    </div>
+                    ${eduObj.isHigher ? `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">17(b). Stream / Discipline (Class 11 या उच्च हेतु संकाय)</span>
+                        <select id="f-q17b" class="pe-select">
+                            ${PE_CODES.streams.map(s => `<option value="${s.code}" ${(d.q17b||'1')===s.code?'selected':''}>${s.code} - ${s.en} (${s.hi})</option>`).join('')}
+                        </select>
+                    </div>` : ''}` : ''}
+                `;
+            } else if (curScreen === 6) {
+                const w = d.q18 || '4';
+                const isWorker = ['1', '2', '3'].includes(w);
+                const isNonOrMarg = ['2', '3', '4'].includes(w);
+                const cat = d.q19 || '1';
+                const needOcc = isWorker && !['1', '2'].includes(cat); // HHI(3) or Other Worker(4..8)
+                const isOtherWorker = isWorker && ['4', '5', '6', '7', '8'].includes(cat);
+                html += `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">18. Worked any time during last year (पिछले वर्ष कार्य स्थिति)</span>
+                        <select id="f-q18" class="pe-select" onchange="d.q18=this.value;renderScreen()">
+                            ${PE_CODES.workerStatus.map(ws => `<option value="${ws.code}" ${w===ws.code?'selected':''}>${ws.code} - ${ws.en}</option>`).join('')}
+                        </select>
+                    </div>
+                    ${isWorker ? `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">19. Category of economic activity (आर्थिक कार्य श्रेणी)</span>
+                        <select id="f-q19" class="pe-select" onchange="d.q19=this.value;renderScreen()">
+                            ${PE_CODES.economicCategories.map(c => `<option value="${c.code}" ${cat===c.code?'selected':''}>${c.code} - ${c.en} (${c.hi})</option>`).join('')}
+                        </select>
+                    </div>` : ''}
+                    ${needOcc ? `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">20. Occupation (व्यवसाय / कार्य — HHI एवं अन्य कर्मकार हेतु)</span>
+                        <input type="text" id="f-q20" list="occ-dl" class="pe-input" value="${d.q20||''}" placeholder="व्यवसाय लिखें या चुनें">
+                        <datalist id="occ-dl">${PE_CODES.sampleOccupations.map(o=>`<option value="${o}">`).join('')}</datalist>
+                    </div>
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">21. Nature of Industry, Trade or Service (उद्योग/सेवा की प्रकृति)</span>
+                        <input type="text" id="f-q21" class="pe-input" value="${d.q21||''}" placeholder="उदा. Retail Grocery / School Education / Dairy">
+                    </div>
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">22. Class of Worker (कर्मकार का वर्ग)</span>
+                        <div class="pe-radio-grid">
+                            ${PE_CODES.classOfWorker.map(cw => `<label class="pe-radio-opt"><input type="radio" name="f-q22" value="${cw.code}" ${(d.q22||'2')===cw.code?'checked':''}> <span>${cw.code} - ${cw.en}</span></label>`).join('')}
+                        </div>
+                    </div>` : ''}
+                    ${isNonOrMarg ? `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">23. Non-economic activity (गैर-आर्थिक कार्य: कोड 2, 3, 4 हेतु)</span>
+                        <select id="f-q23" class="pe-select">
+                            ${PE_CODES.nonEconomicActivities.map(n => `<option value="${n.code}" ${(d.q23||'1')===n.code?'selected':''}>${n.code} - ${n.en} (${n.hi})</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">24. Seeking or available for work? (कार्य की तलाश / उपलब्धता)</span>
+                        <select id="f-q24" class="pe-select">
+                            ${PE_CODES.seekingWork.map(s => `<option value="${s.code}" ${(d.q24||'3')===s.code?'selected':''}>${s.code} - ${s.en} (${s.hi})</option>`).join('')}
+                        </select>
+                    </div>` : ''}
+                    ${isOtherWorker ? `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">25. Travel to Place of Work (केवल 'Other Worker' हेतु)</span>
+                        <div class="pe-inline-row" style="margin-bottom:8px;">
+                            <input type="number" id="f-q25-km" class="pe-input" value="${d.q25_km||''}" placeholder="25(a) i. Distance (Km)">
+                            <input type="text" id="f-q25-time" class="pe-input" value="${d.q25_time||''}" placeholder="ii. Time (HH:MM)">
+                        </div>
+                        <select id="f-q25-mode" class="pe-select">
+                            ${PE_CODES.travelModes.map(tm => `<option value="${tm.code}" ${(d.q25_mode||'3')===tm.code?'selected':''}>25(b) Mode: ${tm.code} - ${tm.en} (${tm.hi})</option>`).join('')}
+                        </select>
+                    </div>` : ''}
+                `;
+            } else if (curScreen === 7) {
+                html += `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">26. Birth Place (जन्म स्थान)</span>
+                        <label class="pe-check-opt"><input type="checkbox" id="f-q26-out" ${d.q26_out?'checked':''} onchange="d.q26_out=this.checked;renderScreen()"> <span>If person born outside this Village/Town</span></label>
+                        ${d.q26_out ? `
+                        <div class="pe-radio-grid">
+                            <label class="pe-radio-opt"><input type="radio" name="f-q26-in" value="India" ${(d.q26_in||'India')==='India'?'checked':''} onchange="d.q26_in='India';renderScreen()"> <span>Within India</span></label>
+                            <label class="pe-radio-opt"><input type="radio" name="f-q26-in" value="Outside" ${d.q26_in==='Outside'?'checked':''} onchange="d.q26_in='Outside';renderScreen()"> <span>Outside India</span></label>
+                        </div>
+                        ${(d.q26_in||'India')==='India' ? `
+                        <select id="f-q26-st" class="pe-select" style="margin-bottom:6px;" onchange="d.q26_st=this.value;document.getElementById('f-q26-dt').innerHTML=distOpts(this.value,'')">${stateOpts(d.q26_st||'9')}</select>
+                        <select id="f-q26-dt" class="pe-select" style="margin-bottom:6px;">${distOpts(d.q26_st||'9', d.q26_dt||'19')}</select>
+                        <input type="text" id="f-q26-vil" class="pe-input" value="${d.q26_vil||''}" placeholder="Village/Town Name">
+                        ` : `<select id="f-q26-cnt" class="pe-select">${countryOpts(d.q26_cnt||'61', false)}</select>`}` : ''}
+                    </div>
+                    <hr style="border:none;border-top:1px solid #CBD5E1;margin:14px 0;">
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">27. Place of Last Residence (पिछला निवास स्थान)</span>
+                        <label class="pe-check-opt"><input type="checkbox" id="f-q27-out" ${d.q27_out?'checked':''} onchange="d.q27_out=this.checked;renderScreen()"> <span>If person has come to this Village/Town from elsewhere</span></label>
+                        ${d.q27_out ? `
+                        <select id="f-q27-st" class="pe-select" style="margin-bottom:6px;" onchange="d.q27_st=this.value;document.getElementById('f-q27-dt').innerHTML=distOpts(this.value,'')">${stateOpts(d.q27_st||'9')}</select>
+                        <select id="f-q27-dt" class="pe-select" style="margin-bottom:6px;">${distOpts(d.q27_st||'9', d.q27_dt||'19')}</select>
+                        <div class="pe-radio-grid">
+                            <label class="pe-radio-opt"><input type="radio" name="f-q27b" value="1" ${(d.q27b||'1')==='1'?'checked':''}> <span>27(b) 1 - Rural (ग्रामीण)</span></label>
+                            <label class="pe-radio-opt"><input type="radio" name="f-q27b" value="2" ${d.q27b==='2'?'checked':''}> <span>27(b) 2 - Urban (शहरी)</span></label>
+                        </div>
+                        <span class="pe-field-label">28. Reason for Migration (प्रवासन का कारण)</span>
+                        <select id="f-q28" class="pe-select" style="margin-bottom:10px;">
+                            ${PE_CODES.migrationReasons.map(r => `<option value="${r.code}" ${(d.q28||'4')===r.code?'selected':''}>${r.code} - ${r.en} (${r.hi})</option>`).join('')}
+                        </select>
+                        <span class="pe-field-label">29. Duration of stay since last Migration (Years: 00–99)</span>
+                        <input type="number" id="f-q29" class="pe-input" min="0" max="99" value="${d.q29||''}" placeholder="1 वर्ष से कम पर 00 लिखें">` : ''}
+                    </div>
+                    <hr style="border:none;border-top:1px solid #CBD5E1;margin:14px 0;">
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">30. Permanent Residential Address (स्थायी निवास पता)</span>
+                        <label class="pe-check-opt"><input type="checkbox" id="f-q30-same" ${(d.q30_same!==false)?'checked':''} onchange="d.q30_same=this.checked;renderScreen()"> <span>Permanent Address is same as Present Address</span></label>
+                        ${d.q30_same === false ? `
+                        <select id="f-q30-st" class="pe-select" style="margin-bottom:6px;">${stateOpts(d.q30_st||'9')}</select>
+                        <input type="text" id="f-q30-vil" class="pe-input" value="${d.q30_vil||''}" placeholder="Town/Village & House Number">` : ''}
+                    </div>
+                `;
+            } else if (curScreen === 8) {
+                const fertAllowed = (mSex === '2' && mMarital !== '1');
+                const curMarried = (mSex === '2' && mMarital === '2');
+                if (!fertAllowed) {
+                    html += `<div class="na-banner"><b>Q.31–Q.33 लागू नहीं (Skipped Automatically):</b><br>नियम 6.5.197: प्रजनन विवरण केवल <b>विवाहित, विधवा, तलाकशुदा या पृथक महिलाओं</b> (Female + Ever Married) के लिए ही भरना होता है।<br>वर्तमान सदस्य: लिंग = ${mSex==='1'?'Male':(mSex==='2'?'Female':'TGP')}, वैवाहिक स्थिति = ${mMarital==='1'?'Never Married':'Ever Married'}.</div>`;
+                } else {
+                    html += `
+                        <div class="pe-field-group">
+                            <span class="pe-field-label">31. Number of children surviving at present</span>
+                            <div class="pe-inline-row">
+                                <div class="pe-floating-wrap" style="flex:1;"><label>Daughter (पुत्री)</label><input type="number" id="f-q31d" min="0" class="pe-input" value="${d.q31d ?? 0}"></div>
+                                <div class="pe-floating-wrap" style="flex:1;"><label>Son (पुत्र)</label><input type="number" id="f-q31s" min="0" class="pe-input" value="${d.q31s ?? 0}"></div>
+                            </div>
+                        </div>
+                        <div class="pe-field-group">
+                            <span class="pe-field-label">32. Number of children ever born alive (कुल जीवित जन्मे बच्चे)</span>
+                            <div class="pe-inline-row">
+                                <div class="pe-floating-wrap" style="flex:1;"><label>Daughter</label><input type="number" id="f-q32d" min="0" class="pe-input" value="${d.q32d ?? 0}"></div>
+                                <div class="pe-floating-wrap" style="flex:1;"><label>Son</label><input type="number" id="f-q32s" min="0" class="pe-input" value="${d.q32s ?? 0}"></div>
+                            </div>
+                        </div>
+                        ${curMarried ? `
+                        <div class="pe-field-group">
+                            <span class="pe-field-label">33. Number of children born alive during last one year (केवल वर्तमान विवाहित महिला हेतु)</span>
+                            <div class="pe-inline-row">
+                                <div class="pe-floating-wrap" style="flex:1;"><label>Daughter</label><input type="number" id="f-q33d" min="0" class="pe-input" value="${d.q33d ?? 0}"></div>
+                                <div class="pe-floating-wrap" style="flex:1;"><label>Son</label><input type="number" id="f-q33s" min="0" class="pe-input" value="${d.q33s ?? 0}"></div>
+                            </div>
+                        </div>` : `<div class="pe-rule-box">Q.33 केवल वर्तमान में विवाहित महिला के लिए प्रदर्शित होता है।</div>`}
+                    `;
+                }
+            } else if (curScreen === 9) {
+                const cov = d.q34 || 'No';
+                const voterOk = (mAge >= 18);
+                const dlOk = (mAge >= 16);
+                html += `
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">34. Whether vaccination for Covid-19 taken? (कोविड-19 टीकाकरण)</span>
+                        <div class="pe-radio-grid">
+                            <label class="pe-radio-opt"><input type="radio" name="f-q34" value="Yes" ${cov==='Yes'?'checked':''} onchange="d.q34='Yes';renderScreen()"> <span>Yes (हाँ)</span></label>
+                            <label class="pe-radio-opt"><input type="radio" name="f-q34" value="No" ${cov==='No'?'checked':''} onchange="d.q34='No';renderScreen()"> <span>No (नहीं)</span></label>
+                        </div>
+                        ${cov==='Yes' ? `<div class="pe-inline-row"><select id="f-q34-st" class="pe-select" onchange="d.q34_st=this.value;document.getElementById('f-q34-dt').innerHTML=distOpts(this.value,'')">${stateOpts(d.q34_st||'9')}</select><select id="f-q34-dt" class="pe-select">${distOpts(d.q34_st||'9', d.q34_dt||'19')}</select></div>` : ''}
+                    </div>
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">35. Total Number of Bank Accounts (कुल बैंक खातों की संख्या — यदि नहीं तो 0)</span>
+                        <input type="number" id="f-q35" class="pe-input" min="0" value="${d.q35 ?? '1'}">
+                    </div>
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">36. Mobile Number — Available? (10 अंक)</span>
+                        <div class="pe-radio-grid">
+                            <label class="pe-radio-opt"><input type="radio" name="f-q36a" value="Yes" ${(d.q36_avail||'No')==='Yes'?'checked':''} onchange="d.q36_avail='Yes';renderScreen()"> <span>Yes</span></label>
+                            <label class="pe-radio-opt"><input type="radio" name="f-q36a" value="No" ${(d.q36_avail||'No')==='No'?'checked':''} onchange="d.q36_avail='No';renderScreen()"> <span>No</span></label>
+                        </div>
+                        ${d.q36_avail==='Yes' ? `<input type="text" id="f-q36" maxlength="10" class="pe-input" value="${d.q36||''}" placeholder="10-digit Mobile Number">` : ''}
+                    </div>
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">37. Aadhaar Number — Available? (12 अंक)</span>
+                        <label class="pe-check-opt"><input type="checkbox" id="f-q37-chk" ${d.q37_avail==='Yes'?'checked':''} onchange="d.q37_avail=this.checked?'Yes':'No';renderScreen()"> <span>Whether Aadhaar Number available?</span></label>
+                        ${d.q37_avail==='Yes' ? `<input type="text" id="f-q37" maxlength="12" class="pe-input" value="${d.q37||''}" placeholder="12-digit Aadhaar Number">` : ''}
+                    </div>
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">38. Voter ID Card Number (EPIC) — Age &ge; 18 yrs</span>
+                        ${!voterOk ? `<div class="na-banner">आयु ${mAge} वर्ष (&lt; 18 वर्ष) — नियम 6.5.210 अनुसार Voter ID लागू नहीं।</div>` : `
+                        <label class="pe-check-opt"><input type="checkbox" id="f-q38-chk" ${d.q38_avail==='Yes'?'checked':''} onchange="d.q38_avail=this.checked?'Yes':'No';renderScreen()"> <span>Whether Voter ID Number available?</span></label>
+                        ${d.q38_avail==='Yes' ? `<input type="text" id="f-q38" class="pe-input" value="${d.q38||''}" placeholder="Enter EPIC Number (e.g. RJ/19/...) ">` : ''}`}
+                    </div>
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">39. Indian Passport Number</span>
+                        <label class="pe-check-opt"><input type="checkbox" id="f-q39-chk" ${d.q39_avail==='Yes'?'checked':''} onchange="d.q39_avail=this.checked?'Yes':'No';renderScreen()"> <span>Whether Indian Passport holder?</span></label>
+                        ${d.q39_avail==='Yes' ? `<input type="text" id="f-q39" maxlength="8" class="pe-input" value="${d.q39||''}" placeholder="8-char Passport No. (e.g. A1234567)">` : ''}
+                    </div>
+                    <div class="pe-field-group">
+                        <span class="pe-field-label">40. Driving License Available? — Age &ge; 16 yrs</span>
+                        ${!dlOk ? `<div class="na-banner">आयु ${mAge} वर्ष (&lt; 16 वर्ष) — नियम 6.5.212 अनुसार Driving License लागू नहीं।</div>` : `
+                        <label class="pe-check-opt"><input type="checkbox" id="f-q40-chk" ${d.q40==='Yes'?'checked':''}> <span>Whether Driving License available? (नंबर नहीं लिखना है, केवल उपलब्धता Yes/No)</span></label>`}
+                    </div>
+                `;
+            }
+
+            body.innerHTML = html;
+        }
+
+        function onDisChange(cb) {
+            const checked = [...document.querySelectorAll('.dis-chk:checked')].map(x => x.value);
+            if (checked.length > 3) {
+                cb.checked = false;
+                alert("नियम 6.5.41: गंभीरता के क्रम में अधिकतम 3 दिव्यांगताएँ (Max 3) ही चुनी जा सकती हैं!");
+                return;
+            }
+            d.q13b = checked;
+        }
+
+        function toggleParentHH(prefix, checked) {
+            d[prefix + '_in_hh'] = checked;
+            document.getElementById(prefix + '-hh-sel-wrap').style.display = checked ? 'block' : 'none';
+        }
+
+        function pickParent(prefix, slVal) {
+            const pm = hh.members.find(x => x.slNo == slVal);
+            if (!pm) return;
+            d[prefix + '_sl'] = pm.slNo;
+            d[prefix + '_name'] = pm.q1;
+            d[prefix + '_dob'] = pm.dob;
+            document.getElementById(prefix + '-name').value = pm.q1;
+            document.getElementById(prefix + '-dob').value = pm.dob;
+        }
+
+        function collectCurrentScreen() {
+            const gv = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : undefined; };
+            const gr = (nm) => { const el = document.querySelector(`input[name="${nm}"]:checked`); return el ? el.value : undefined; };
+            if (curScreen === 1) {
+                if (gv('f-q7') !== undefined) d.q7 = gv('f-q7');
+                if (gv('f-q8') !== undefined) d.q8 = gv('f-q8');
+                if (gv('f-q8-other') !== undefined) d.q8_other = gv('f-q8-other');
+                if (gr('f-q9') !== undefined) d.q9 = gr('f-q9');
+                if (gv('q9-oth') !== undefined) d.q9_other = gv('q9-oth');
+            } else if (curScreen === 2) {
+                if (gv('f-q10a-name') !== undefined) d.q10a_name = gv('f-q10a-name');
+                if (gv('f-q10b-name') !== undefined) d.q10b_name = gv('f-q10b-name');
+                if (gv('f-q10c-name') !== undefined) d.q10c_name = gv('f-q10c-name');
+            } else if (curScreen === 3) {
+                ['f', 'm'].forEach(p => {
+                    d[p + '_name'] = gv(p + '-name');
+                    d[p + '_dob'] = gv(p + '-dob');
+                    d[p + '_st'] = gv(p + '-st');
+                    d[p + '_dt'] = gv(p + '-dt');
+                    d[p + '_vil'] = gv(p + '-vil');
+                    d[p + '_cnt'] = gv(p + '-cnt');
+                    d[p + '_rel'] = gv(p + '-rel');
+                });
+            } else if (curScreen === 4) {
+                d.q14a = gv('f-q14a');
+                d.q14b = gv('f-q14b');
+                d.q14c = gv('f-q14c');
+            } else if (curScreen === 5) {
+                if (gr('f-q15a')) d.q15a = gr('f-q15a');
+                if (gr('f-q15b')) d.q15b = gr('f-q15b');
+                d.q16 = gv('f-q16');
+                if (gv('f-q17a') !== undefined) d.q17a = gv('f-q17a');
+                if (gv('f-q17b') !== undefined) d.q17b = gv('f-q17b');
+            } else if (curScreen === 6) {
+                d.q18 = gv('f-q18');
+                if (gv('f-q19') !== undefined) d.q19 = gv('f-q19');
+                if (gv('f-q20') !== undefined) d.q20 = gv('f-q20');
+                if (gv('f-q21') !== undefined) d.q21 = gv('f-q21');
+                if (gr('f-q22') !== undefined) d.q22 = gr('f-q22');
+                if (gv('f-q23') !== undefined) d.q23 = gv('f-q23');
+                if (gv('f-q24') !== undefined) d.q24 = gv('f-q24');
+                if (gv('f-q25-km') !== undefined) d.q25_km = gv('f-q25-km');
+                if (gv('f-q25-time') !== undefined) d.q25_time = gv('f-q25-time');
+                if (gv('f-q25-mode') !== undefined) d.q25_mode = gv('f-q25-mode');
+            } else if (curScreen === 7) {
+                if (gv('f-q26-st') !== undefined) d.q26_st = gv('f-q26-st');
+                if (gv('f-q26-dt') !== undefined) d.q26_dt = gv('f-q26-dt');
+                if (gv('f-q26-vil') !== undefined) d.q26_vil = gv('f-q26-vil');
+                if (gv('f-q27-st') !== undefined) d.q27_st = gv('f-q27-st');
+                if (gv('f-q27-dt') !== undefined) d.q27_dt = gv('f-q27-dt');
+                if (gr('f-q27b') !== undefined) d.q27b = gr('f-q27b');
+                if (gv('f-q28') !== undefined) d.q28 = gv('f-q28');
+                if (gv('f-q29') !== undefined) d.q29 = gv('f-q29');
+                if (gv('f-q30-st') !== undefined) d.q30_st = gv('f-q30-st');
+                if (gv('f-q30-vil') !== undefined) d.q30_vil = gv('f-q30-vil');
+            } else if (curScreen === 8) {
+                if (gv('f-q31d') !== undefined) d.q31d = gv('f-q31d');
+                if (gv('f-q31s') !== undefined) d.q31s = gv('f-q31s');
+                if (gv('f-q32d') !== undefined) d.q32d = gv('f-q32d');
+                if (gv('f-q32s') !== undefined) d.q32s = gv('f-q32s');
+                if (gv('f-q33d') !== undefined) d.q33d = gv('f-q33d');
+                if (gv('f-q33s') !== undefined) d.q33s = gv('f-q33s');
+            } else if (curScreen === 9) {
+                d.q35 = gv('f-q35');
+                if (gv('f-q36') !== undefined) d.q36 = gv('f-q36');
+                if (gv('f-q37') !== undefined) d.q37 = gv('f-q37');
+                if (gv('f-q38') !== undefined) d.q38 = gv('f-q38');
+                if (gv('f-q39') !== undefined) d.q39 = gv('f-q39');
+                const dlEl = document.getElementById('f-q40-chk');
+                if (dlEl) d.q40 = dlEl.checked ? 'Yes' : 'No';
+            }
+            saveHouseholdIntoStore(hh);
+        }
+
+        function nextScreen() {
+            collectCurrentScreen();
+            if (curScreen < screens.length) {
+                curScreen++;
+                renderScreen();
+                window.scrollTo(0, 0);
+            } else {
+                member.status = 'COMPLETE';
+                saveHouseholdIntoStore(hh);
+                alert(`सदस्य "${member.q1}" का Q.1–Q.40 विवरण COMPLETE हो गया!`);
+                window.location.href = 'pe_members_list.html';
+            }
+        }
+
+        function prevScreen() {
+            collectCurrentScreen();
+            if (curScreen > 1) {
+                curScreen--;
+                renderScreen();
+                window.scrollTo(0, 0);
+            } else {
+                window.location.href = 'pe_members_list.html';
+            }
+        }
+
+        function openJumpModal() {
+            collectCurrentScreen();
+            document.getElementById('jump-list').innerHTML = screens.map(s => `
+                <div class="jump-item ${s.id === curScreen ? 'active' : ''}" onclick="curScreen=${s.id};document.getElementById('jump-modal').style.display='none';renderScreen();window.scrollTo(0,0);">
+                    <div>${s.id}. ${s.title}</div>
+                    <div style="font-size:11px;color:#64748B;">${s.hi}</div>
+                </div>
+            `).join('');
+            document.getElementById('jump-modal').style.display = 'flex';
+        }
+
+        renderScreen();
+    </script>
+</body>
+</html>

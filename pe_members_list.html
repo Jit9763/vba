@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - Household Members (Q.7–Q.40 Entry)</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="pe-header">
+            <div class="pe-header-left">
+                <a href="pe_household.html" class="pe-icon-btn">←</a>
+                <span>Household Members (UPDATE DATA)</span>
+            </div>
+            <div class="pe-header-right">
+                <a href="pe_dashboard.html" class="pe-icon-btn"><i class="fas fa-home"></i></a>
+            </div>
+        </div>
+
+        <div class="pe-meta-bar">
+            <span>CH: <span id="hdr-ch">0001</span></span>
+            <span>Head: <span id="hdr-head">-</span></span>
+        </div>
+
+        <div style="padding:12px 15px;flex:1;overflow-y:auto;padding-bottom:80px;">
+            <button type="button" class="pe-btn-primary" style="width:100%;border-radius:8px;margin-bottom:14px;" onclick="addNewMember()">
+                + Add New Member (नया सदस्य जोड़ें)
+            </button>
+
+            <div class="pe-rule-box" style="margin-top:0;">
+                प्रत्येक सदस्य के आगे <b>→ (Forward Arrow)</b> दबाकर <b>प्र. 7 से प्र. 40</b> तक का विवरण भरें। सभी सदस्य <b>COMPLETE</b> होने पर नीचे से सारांश व हस्ताक्षर पर जाएं।
+            </div>
+
+            <div id="members-wrap"></div>
+        </div>
+
+        <div class="pe-bottom-bar">
+            <a href="pe_dashboard.html" class="pe-btn-outline">Dashboard</a>
+            <button type="button" class="pe-btn-primary" onclick="goToSummary()">Household Summary &amp; Sign →</button>
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        applyPeTheme();
+        let hh = getPeDraft();
+        if (!hh) {
+            const all = getPeHouseholds();
+            if (all.length > 0) { hh = all[0]; setPeDraft(hh); }
+            else { window.location.href = 'pe_household.html'; }
+        }
+
+        document.getElementById('hdr-ch').innerText = hh.chNo;
+        document.getElementById('hdr-head').innerText = hh.headName;
+
+        function relLabel(code) {
+            const f = PE_CODES.relationships.find(r => r.code === code);
+            return f ? f.en : code;
+        }
+
+        function renderMembers() {
+            const wrap = document.getElementById('members-wrap');
+            if (!hh.members || hh.members.length === 0) {
+                wrap.innerHTML = `<div class="pe-card" style="text-align:center;color:#64748B;">कोई सदस्य नहीं है। ऊपर "+ Add New Member" पर क्लिक करें।</div>`;
+                return;
+            }
+            wrap.innerHTML = hh.members.map(m => {
+                const isDone = m.status === 'COMPLETE';
+                return `
+                    <div class="pe-card" style="margin:0 0 12px;border-left:5px solid ${isDone ? '#16A34A' : '#DC2626'};">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+                            <div style="font-size:13.5px;line-height:1.55;">
+                                <div><b>Serial Number :</b> ${m.slNo}</div>
+                                <div><b>Name :</b> ${m.q1} <span style="color:#64748B;font-size:12px;">(आयु ${m.q4b})</span></div>
+                                <div><b>Relation to head :</b> ${relLabel(m.q2)}</div>
+                                <div><b>Status :</b> <span class="${isDone ? 'badge-complete' : 'badge-incomplete'}">${m.status || 'INCOMPLETE'}</span></div>
+                            </div>
+                        </div>
+                        <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:10px;border-top:1px solid #F1F5F9;padding-top:10px;">
+                            <button type="button" title="Delete Member" onclick="delMember(${m.slNo})" style="width:36px;height:36px;border-radius:50%;border:none;background:#FEE2E2;color:#DC2626;cursor:pointer;"><i class="fas fa-trash"></i></button>
+                            <button type="button" title="Edit Q.1-Q.6" onclick="editQ16(${m.slNo})" style="width:36px;height:36px;border-radius:50%;border:none;background:#DBEAFE;color:#2563EB;cursor:pointer;"><i class="fas fa-pen"></i></button>
+                            <button type="button" title="Fill Q.7-Q.40" onclick="fillQ7to40(${m.slNo})" style="padding:0 16px;height:36px;border-radius:18px;border:none;background:var(--pe-primary);color:#fff;font-weight:700;cursor:pointer;">Q.7–40 &nbsp;→</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function addNewMember() {
+            const nextSl = (hh.members.length > 0 ? Math.max(...hh.members.map(m => m.slNo)) : 0) + 1;
+            hh.presentMembers = Math.max(hh.presentMembers || 0, nextSl);
+            saveHouseholdIntoStore(hh);
+            window.location.href = 'pe_member_q1_6.html?sl=' + nextSl;
+        }
+
+        function delMember(sl) {
+            if (!confirm(`सदस्य क्र. ${sl} को हटाएं? (नोट: Revisional Round में अन्य सदस्यों का क्र. नहीं बदलता)`)) return;
+            hh.members = hh.members.filter(m => m.slNo !== sl);
+            saveHouseholdIntoStore(hh);
+            renderMembers();
+        }
+
+        function editQ16(sl) {
+            window.location.href = 'pe_member_q1_6.html?sl=' + sl;
+        }
+
+        function fillQ7to40(sl) {
+            window.location.href = 'pe_member_q7_40.html?sl=' + sl;
+        }
+
+        function goToSummary() {
+            saveHouseholdIntoStore(hh);
+            window.location.href = 'pe_household_summary.html';
+        }
+
+        renderMembers();
+    </script>
+</body>
+</html>

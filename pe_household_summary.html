@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE App - Household Summary &amp; Signatures</title>
+    <link rel="stylesheet" href="pe_style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .sum-kv { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #E2E8F0; font-size: 12.5px; gap: 8px; }
+        .sum-kv:last-child { border-bottom: none; }
+        .sum-k { color: #475569; font-weight: 600; flex: 1; }
+        .sum-v { color: #0F172A; font-weight: 700; text-align: right; flex: 1; }
+        .sig-box { border: 1.5px dashed #94A3B8; border-radius: 8px; background: #F8FAFC; touch-action: none; width: 100%; height: 115px; display: block; cursor: crosshair; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="pe-header">
+            <div class="pe-header-left">
+                <a href="pe_members_list.html" class="pe-icon-btn">←</a>
+                <span>Household Summary (सारांश)</span>
+            </div>
+            <div class="pe-header-right">
+                <button class="pe-pill-btn" onclick="togglePeLang()">EN / हिं</button>
+                <a href="pe_dashboard.html" class="pe-icon-btn"><i class="fas fa-home"></i></a>
+            </div>
+        </div>
+
+        <div class="pe-meta-bar">
+            <span>CH: <b id="s-ch">0001</b> | HH: <b id="s-hh">001</b></span>
+            <span>Head: <b id="s-head">-</b></span>
+        </div>
+
+        <div style="padding:12px 15px 95px;flex:1;overflow-y:auto;">
+            <div id="warn-incomplete" class="pe-rule-box" style="display:none;background:#FEF2F2;border-color:#FECACA;border-left-color:#DC2626;color:#991B1B;"></div>
+
+            <div class="pe-card" style="margin:0 0 12px;">
+                <label class="pe-field-label">Select Member to Inspect (Q.1 – Q.40 सारांश देखें):</label>
+                <select id="sel-member" class="pe-select" onchange="renderMemberSummary()"></select>
+                <div id="member-summary-body" style="margin-top:12px;"></div>
+            </div>
+
+            <!-- Respondent Confirmation & Signature (Manual pp. 121-122) -->
+            <div class="pe-card" style="margin:0 0 12px;">
+                <div style="font-weight:700;font-size:14px;color:var(--pe-primary);margin-bottom:8px;">
+                    <i class="fas fa-user-check"></i> Respondent Signature (उत्तरदाता के हस्ताक्षर)
+                </div>
+                <label class="pe-check-opt">
+                    <input type="checkbox" id="chk-witness" onchange="toggleWitness()">
+                    <span><b>As Witness (गवाह के रूप में)</b> — यदि कोई उत्तरदाता उपलब्ध न हो / अंगूठा या गवाह</span>
+                </label>
+
+                <div id="resp-select-wrap" class="pe-field-group" style="margin:8px 0;">
+                    <label class="pe-field-label">Select Respondent (उत्तरदाता चुनें):</label>
+                    <select id="sel-resp" class="pe-select"></select>
+                </div>
+
+                <div id="witness-name-wrap" class="pe-field-group" style="display:none;margin:8px 0;">
+                    <label class="pe-field-label">Witness Name (गवाह का नाम):</label>
+                    <input type="text" id="witness-name" class="pe-input" placeholder="Enter witness full name">
+                </div>
+
+                <label class="pe-check-opt" style="font-size:12.5px;color:#334155;">
+                    <input type="checkbox" id="chk-resp-confirm">
+                    <span>I certify that the information given above is true and correct to the best of my knowledge. (मैं प्रमाणित करता/करती हूँ कि दी गई जानकारी सत्य है।)</span>
+                </label>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 4px;">
+                    <span style="font-size:12px;font-weight:700;color:#475569;">Respondent / Resident Signature:</span>
+                    <button type="button" class="pe-btn-outline pe-btn-sm" onclick="clearPad('resp')">Clear</button>
+                </div>
+                <canvas id="sig-resp" class="sig-box" width="340" height="115"></canvas>
+            </div>
+
+            <!-- Enumerator Confirmation & Signature -->
+            <div class="pe-card" style="margin:0 0 12px;">
+                <div style="font-weight:700;font-size:14px;color:var(--pe-primary);margin-bottom:8px;">
+                    <i class="fas fa-id-badge"></i> Enumerator Signature (प्रगणक के हस्ताक्षर)
+                </div>
+                <label class="pe-check-opt" style="font-size:12.5px;color:#334155;">
+                    <input type="checkbox" id="chk-enum-confirm">
+                    <span>All questions Q.1 to Q.40 have been asked and verified accurately as per Census 2027 instructions.</span>
+                </label>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 4px;">
+                    <span style="font-size:12px;font-weight:700;color:#475569;">Enumerator Signature (<span id="enum-id-lbl">e001</span>):</span>
+                    <button type="button" class="pe-btn-outline pe-btn-sm" onclick="clearPad('enum')">Clear</button>
+                </div>
+                <canvas id="sig-enum" class="sig-box" width="340" height="115"></canvas>
+            </div>
+        </div>
+
+        <div class="pe-bottom-bar">
+            <button type="button" class="pe-btn-outline" onclick="clearAllSigs()">Clear</button>
+            <a href="pe_members_list.html" class="pe-btn-outline">Cancel</a>
+            <button type="button" class="pe-btn-primary" onclick="saveHouseholdSummary()">Save</button>
+        </div>
+    </div>
+
+    <script src="pe_data.js"></script>
+    <script>
+        applyPeTheme();
+        let hh = getPeDraft();
+        if (!hh) {
+            const all = getPeHouseholds();
+            if (all.length) { hh = all[0]; setPeDraft(hh); }
+            else window.location.href = 'pe_household.html';
+        }
+
+        const user = getPeUser();
+        document.getElementById('s-ch').innerText = hh.chNo || '-';
+        document.getElementById('s-hh').innerText = hh.hhNo || '-';
+        document.getElementById('s-head').innerText = hh.headName || '-';
+        document.getElementById('enum-id-lbl').innerText = user.id;
+
+        const incompleteMembers = (hh.members || []).filter(m => m.status !== 'COMPLETE');
+        if (incompleteMembers.length > 0) {
+            const box = document.getElementById('warn-incomplete');
+            box.style.display = 'block';
+            box.innerHTML = `<b>चेतावनी:</b> अभी <b>${incompleteMembers.length} सदस्य</b> का Q.7–Q.40 फॉर्म INCOMPLETE है (${incompleteMembers.map(m => m.slNo + '. ' + m.q1).join(', ')})। कृपया पहले <a href="pe_members_list.html" style="color:#991B1B;font-weight:700;">Members List</a> से उन्हें COMPLETE करें।`;
+        }
+
+        // Populate member & respondent selects
+        const selM = document.getElementById('sel-member');
+        const selR = document.getElementById('sel-resp');
+        (hh.members || []).forEach(m => {
+            selM.innerHTML += `<option value="${m.slNo}">${m.slNo} - ${m.q1} (${m.status || 'INCOMPLETE'})</option>`;
+            selR.innerHTML += `<option value="${m.slNo}">${m.slNo} - ${m.q1}</option>`;
+        });
+
+        function lookupName(arr, code, fallback = '-') {
+            if (!code && code !== 0) return fallback;
+            const found = (arr || []).find(x => String(x.code) === String(code));
+            return found ? `${found.code} - ${found.en || found.name}` : String(code);
+        }
+
+        function renderMemberSummary() {
+            const sl = parseInt(selM.value);
+            const m = (hh.members || []).find(x => x.slNo === sl);
+            const box = document.getElementById('member-summary-body');
+            if (!m) { box.innerHTML = '<div style="color:#64748B;font-size:13px;">कोई सदस्य उपलब्ध नहीं है।</div>'; return; }
+            const d = m.details || {};
+            const stName = c => { const s = PE_CODES.states.find(x => String(x.code) === String(c)); return s ? s.name : (c || '-'); };
+            const rows = [
+                ["Q.1 Name & Sl No.", `${m.slNo} - ${m.q1 || '-'}`],
+                ["Q.2 Relation to Head", lookupName(PE_CODES.relationships, m.q2)],
+                ["Q.3 Sex", m.q3 === '1' ? '1 - Male' : m.q3 === '2' ? '2 - Female' : m.q3 === '3' ? '3 - TGP' : '-'],
+                ["Q.4 DOB / Age", `${m.dob || '-'} (Age: ${m.q4b || '-'})`],
+                ["Q.5 Marital Status", lookupName(PE_CODES.maritalStatus, m.q5)],
+                ["Q.6 Age at Marriage", m.q6 || 'N/A'],
+                ["Q.7 Spouse Name", d.q7 || '-'],
+                ["Q.8 Nationality", lookupName(PE_CODES.countries, d.q8, '00 - Indian')],
+                ["Q.9 Religion", lookupName(PE_CODES.religions, d.q9) + (d.q9_other ? ` (${d.q9_other})` : '')],
+                ["Q.10 SC / ST / Caste", `SC: ${d.q10a_name || 'No'} | ST: ${d.q10b_name || 'No'} | Caste: ${d.q10c_name || '-'}`],
+                ["Q.11-12 Parents", `Father: ${d.f_name || '-'} | Mother: ${d.m_name || '-'}`],
+                ["Q.13 Disability", Array.isArray(d.q13b) && d.q13b.length ? d.q13b.join(', ') : (d.q13a === 'Yes' ? 'Yes' : 'No (None)')],
+                ["Q.14 Mother Tongue", lookupName(PE_CODES.motherTongues, d.q14a)],
+                ["Q.15-17 Literacy & Edu.", `Lit: ${lookupName(PE_CODES.attendanceStatus, d.q15a)} | Dig: ${d.q15b || '-'} | Level: ${lookupName(PE_CODES.educationLevels, d.q17a)}`],
+                ["Q.18-22 Work & Econ.", `Status: ${lookupName(PE_CODES.workerStatus, d.q18)} | Cat: ${lookupName(PE_CODES.economicCategories, d.q19)} | Occ: ${d.q20 || '-'}`],
+                ["Q.23-24 Non-Work / Seek", `${lookupName(PE_CODES.nonEconomicActivities, d.q23)} | Seek: ${lookupName(PE_CODES.seekingWork, d.q24)}`],
+                ["Q.25 Travel to Work", d.q25_km ? `${d.q25_km} km, ${d.q25_time || '-'} min (${lookupName(PE_CODES.travelModes, d.q25_mode)})` : '-'],
+                ["Q.26-30 Birth & Migration", `Birth: ${stName(d.q26_st)} | Migrated Last: ${stName(d.q27_st)} | Dur: ${d.q28 || '-'} yrs`],
+                ["Q.31-33 Fertility (Female)", (m.q3 === '2' && m.q5 !== '1') ? `Surviving(D:${d.q31d||0},S:${d.q31s||0}) | Born Alive(D:${d.q32d||0},S:${d.q32s||0}) | Last Yr(D:${d.q33d||0},S:${d.q33s||0})` : 'Not Applicable'],
+                ["Q.34-40 IDs & Financial", `Bank: ${d.q35 || '-'} | Mobile: ${d.q36 || '-'} | Aadhaar: ${d.q37 ? 'Entered' : '-'} | EPIC: ${d.q38 || '-'} | DL: ${d.q40 || 'No'}`]
+            ];
+            box.innerHTML = rows.map(r => `<div class="sum-kv"><span class="sum-k">${r[0]}</span><span class="sum-v">${r[1]}</span></div>`).join('');
+        }
+        renderMemberSummary();
+
+        function toggleWitness() {
+            const w = document.getElementById('chk-witness').checked;
+            document.getElementById('resp-select-wrap').style.display = w ? 'none' : 'block';
+            document.getElementById('witness-name-wrap').style.display = w ? 'block' : 'none';
+        }
+
+        const pads = {};
+        function initPad(key, canvasId) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            ctx.strokeStyle = '#1E293B';
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            const state = { drawing: false, signed: false, canvas, ctx };
+            const pos = (e) => {
+                const r = canvas.getBoundingClientRect();
+                const pt = e.touches ? e.touches[0] : e;
+                return { x: (pt.clientX - r.left) * (canvas.width / r.width), y: (pt.clientY - r.top) * (canvas.height / r.height) };
+            };
+            const start = (e) => { e.preventDefault(); state.drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+            const move = (e) => { if (!state.drawing) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); state.signed = true; };
+            const end = () => { state.drawing = false; };
+            canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+            canvas.addEventListener('touchstart', start, { passive: false }); canvas.addEventListener('touchmove', move, { passive: false }); canvas.addEventListener('touchend', end);
+            pads[key] = state;
+        }
+        initPad('resp', 'sig-resp');
+        initPad('enum', 'sig-enum');
+
+        function clearPad(key) {
+            const p = pads[key];
+            if (p) { p.ctx.clearRect(0, 0, p.canvas.width, p.canvas.height); p.signed = false; }
+        }
+        function clearAllSigs() { clearPad('resp'); clearPad('enum'); }
+
+        function saveHouseholdSummary() {
+            if (incompleteMembers.length > 0) {
+                alert("सभी सदस्यों का Q.7–Q.40 फॉर्म COMPLETE किए बिना परिवार अंतिम रूप से सेव नहीं किया जा सकता। कृपया पहले Members List में प्रत्येक सदस्य पूर्ण करें।");
+                return;
+            }
+            if (!document.getElementById('chk-resp-confirm').checked || !document.getElementById('chk-enum-confirm').checked) {
+                alert("कृपया Respondent और Enumerator दोनों प्रमाणन चेकबॉक्स पर टिक करें।");
+                return;
+            }
+            if (!pads.resp.signed || !pads.enum.signed) {
+                alert("कृपया Respondent और Enumerator दोनों के हस्ताक्षर (Signature Box में) अंकित करें।");
+                return;
+            }
+            const isWitness = document.getElementById('chk-witness').checked;
+            hh.respondent = isWitness ? ('Witness: ' + (document.getElementById('witness-name').value.trim() || 'Witness')) : selR.options[selR.selectedIndex]?.text || hh.headName;
+            hh.status = 'Pending';
+            hh.signedAt = new Date().toISOString();
+            saveHouseholdIntoStore(hh);
+            alert(`परिवार (HH: ${hh.hhNo}, CH: ${hh.chNo}) सफलतापूर्वक सत्यापित होकर Pending Sync में सेव हो गया है!\nअभ्यास नियम: हर 5-6 परिवारों के बाद SYNC अवश्य करें।`);
+            window.location.href = 'pe_dashboard.html';
+        }
+    </script>
+</body>
+</html>
